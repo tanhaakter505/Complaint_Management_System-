@@ -33,9 +33,34 @@
 .rd-notification-toggle{display:flex!important;grid-template-columns:auto 1fr;align-items:center;gap:9px!important;padding:11px 12px;background:#f8f6ff;border-radius:9px}.rd-notification-toggle input{width:17px;height:17px;accent-color:#6837d9}
 .rd-notifications-card{width:min(100%,560px);max-height:82vh;overflow:auto}.rd-notifications-list{display:grid;gap:9px;max-height:52vh;overflow:auto;margin-top:18px}.rd-notification-item{padding:13px;border:1px solid #eeeaf6;border-radius:11px;background:#fff}.rd-notification-item.unread{border-color:#cfc0fa;background:#faf8ff}.rd-notification-item b{display:block;color:#2d2745;font-size:12px}.rd-notification-item p{margin:5px 0;color:#68647a;font-size:11px;line-height:1.5}.rd-notification-item small{color:#9993ad;font-size:9px}
 
-/* Admin user-management controls */
-.rd-user-name,.rd-user-role{width:100%;min-width:125px;padding:10px 12px;border:1px solid var(--rd-border,#e5e7eb);border-radius:10px;background:#fff;color:var(--rd-text,#241b3a);font:inherit}
-.rd-user-name:disabled,.rd-user-role:disabled{background:#f4f1f8;color:#777;cursor:not-allowed}
-.rd-save-user{white-space:nowrap;padding:9px 15px}
-#userManagementRows tr[hidden]{display:none}
-#userSearch{width:min(100%,360px)}
+/* Unified reference-matched role overview: admin, manager, staff and user */
+.rd-welcome{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:4px 0 22px;padding:28px 30px;border-radius:18px;background:linear-gradient(105deg,#f0eaff 0%,#f7f5ff 55%,#e8f8f1 100%)}
+.rd-welcome h1{margin:8px 0 6px;font:800 clamp(23px,2.5vw,32px) Manrope,sans-serif;letter-spacing:-.7px;color:#1d1b3e}
+.rd-welcome p,.rd-overview-title p{margin:0;color:#85869a;font-size:12px;line-height:1.5}
+.rd-welcome-mark{width:66px;height:66px;flex:0 0 66px;display:grid;place-items:center;border-radius:19px;background:#fff;color:#7045dc;font-size:31px;box-shadow:0 10px 25px #37206a12}
+.rd-overview-title{margin:0 0 18px}.rd-overview-title h2{margin:0 0 4px;font:800 21px Manrope,sans-serif;color:#211e48}
+.rd-stat-modern{display:flex!important;align-items:center;gap:14px!important;padding:17px!important;min-height:82px}
+.rd-stat-modern .rd-stat-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:13px;font-size:20px}
+.rd-stat-modern .rd-stat-icon.violet{background:#f0eaff;color:#7443df}.rd-stat-modern .rd-stat-icon.blue{background:#e9f2ff;color:#357be0}.rd-stat-modern .rd-stat-icon.green{background:#e3f8f0;color:#12a879}.rd-stat-modern .rd-stat-icon.amber{background:#fff4df;color:#d89325}
+.rd-stat-modern>div{min-width:0}.rd-stat-modern strong{display:block;font:800 24px Manrope;color:#211e48}.rd-stat-modern small{display:block;color:#85869a;font-size:10px;margin-top:2px}.rd-stat-modern em{display:none}
+.rd-overview-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(290px,.9fr);gap:15px;margin:0 0 18px}
+.rd-activity-card,.rd-quick-card{min-height:240px}.rd-activity-card h3,.rd-quick-card h3{margin:0 0 18px;font:800 14px Manrope;color:#24213f}
+.rd-activity-chart{height:174px;display:flex;align-items:stretch;gap:10px;padding:12px 5px 20px;border-bottom:1px solid #e8e5f4;background:repeating-linear-gradient(to bottom,transparent 0,transparent 43px,#f0eef8 44px);}
+.rd-activity-bar-wrap{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}
+.rd-activity-bar{width:100%;max-width:45px;min-height:5px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#9b72f5,#6334d9);transition:height .25s ease}
+.rd-activity-bar-wrap small{height:10px;color:#9292a2;font-size:9px;line-height:10px}
+.rd-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rd-quick-action{min-height:61px;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e9e4fb;border-radius:11px;background:#f8f6ff;color:#342568;text-decoration:none;font-size:11px;font-weight:750;transition:.18s}
+.rd-quick-action:hover{border-color:#b9a6f4;background:#f1ebff;transform:translateY(-1px)}
+.rd-quick-action span{font-size:20px;color:#713ddd;flex:0 0 20px;text-align:center}
+.rd-recent-card{margin-bottom:18px}.rd-recent-card .rd-section-head{margin-bottom:16px}.rd-recent-card .rd-table{min-width:720px}
+@media(max-width:1050px){.rd-overview-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.rd-welcome{padding:20px}.rd-welcome-mark{width:50px;height:50px;flex-basis:50px}.rd-overview-grid{grid-template-columns:1fr}.rd-activity-card,.rd-quick-card{min-height:unset}.rd-activity-chart{height:150px}}
+@media(max-width:480px){.rd-welcome-mark{display:none}.rd-quick-actions{grid-template-columns:1fr 1fr}.rd-activity-chart{gap:5px}}
+
+
+/* ResolveDesk official brand mark */
+.rd-logo-image{display:block;width:44px;height:44px;flex:0 0 44px;object-fit:contain;border-radius:11px;background:#fff;box-shadow:0 2px 12px rgba(54,28,120,.12)}
+.rd-branding,.rd-brand{align-items:center}
+.rd-brand .rd-logo-image,.brand .rd-logo-image{margin-right:10px}
+@media(max-width:600px){.rd-logo-image{width:38px;height:38px;flex-basis:38px}}

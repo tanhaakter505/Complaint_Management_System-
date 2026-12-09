@@ -80,35 +80,9 @@ body:not(.rd-app){background:#f7f6fc;color:var(--rd-ink)}
 .rd-inline-message.is-error{color:#b42318}.rd-inline-message.is-success{color:#16804a}
 @media(max-width:560px){.rd-list-tools{display:grid}.rd-list-tools input,.rd-list-tools select{width:100%;min-width:0}}
 
-/* Homepage navbar contrast fix: keep the dark brand header consistent.
-   This scoped rule intentionally comes after the shared light-navbar rule above. */
-.rd-home .rd-navbar{
-  background:linear-gradient(110deg,#21183d 0%,#302052 58%,#3d2868 100%) !important;
-  color:#fff !important;
-  border-bottom:1px solid rgba(255,255,255,.12) !important;
-  box-shadow:0 7px 24px rgba(27,15,55,.16) !important;
-}
-.rd-home .rd-navbar .rd-branding,
-.rd-home .rd-navbar .rd-branding:hover,
-.rd-home .rd-navbar .rd-brand-title,
-.rd-home .rd-navbar .rd-brand-sub,
-.rd-home .rd-navbar .rd-links a,
-.rd-home .rd-navbar .rd-auth a{
-  color:#fff !important;
-}
-.rd-home .rd-navbar .rd-brand-sub{color:#e8defb !important}
-.rd-home .rd-navbar .rd-links a.active{color:#fff !important;border-bottom:3px solid #b18aff !important}
-.rd-home .rd-navbar .rd-links a:hover{color:#d9c5ff !important}
-.rd-home .rd-navbar .rd-auth .rd-login{
-  color:#fff !important;
-  background:rgba(255,255,255,.08) !important;
-  border:1.5px solid rgba(255,255,255,.65) !important;
-}
-.rd-home .rd-navbar .rd-auth .rd-register{
-  color:#fff !important;
-  background:linear-gradient(120deg,#7135dc,#8b42ed) !important;
-  border:1px solid transparent !important;
-}
-@media(max-width:700px){
-  .rd-home .rd-navbar{background:linear-gradient(110deg,#21183d 0%,#302052 58%,#3d2868 100%) !important}
-}
+
+/* ResolveDesk official brand mark */
+.rd-logo-image{display:block;width:44px;height:44px;flex:0 0 44px;object-fit:contain;border-radius:11px;background:#fff;box-shadow:0 2px 12px rgba(54,28,120,.12)}
+.rd-branding,.rd-brand{align-items:center}
+.rd-brand .rd-logo-image,.brand .rd-logo-image{margin-right:10px}
+@media(max-width:600px){.rd-logo-image{width:38px;height:38px;flex-basis:38px}}
