@@ -45,61 +45,18 @@
 .rd-home-banner{position:relative;width:100%;overflow:hidden;border-radius:26px;background:#eadcff;box-shadow:0 20px 55px rgba(72,35,130,.16);line-height:0}
 .rd-home-banner-image{display:block;width:100%;height:auto;aspect-ratio:1648/928;object-fit:cover}
 .rd-banner-hotspot{position:absolute;display:block;z-index:2;border-radius:999px;outline-offset:4px}
-/* Clickable regions align with the two CTA buttons rendered in the banner artwork. */
-.rd-banner-get-started{left:6.3%;top:62.4%;width:14.3%;height:7.4%}
-.rd-banner-login{left:21.8%;top:62.4%;width:10.7%;height:7.4%}
-.rd-banner-hotspot:focus-visible{outline:3px solid #25105f;background:rgba(255,255,255,.18)}
+/* Real CTA buttons placed directly below the hero description in the artwork. */
+.rd-banner-actions{position:absolute;z-index:3;left:5.5%;top:34.5%;display:flex;align-items:center;gap:14px;line-height:1}
+.rd-banner-action{min-height:52px;padding:0 23px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font:700 17px/1 Arial,sans-serif;white-space:nowrap;box-shadow:0 8px 20px rgba(76,35,150,.16);transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
+.rd-banner-action:hover{transform:translateY(-2px);filter:brightness(1.04);box-shadow:0 11px 24px rgba(76,35,150,.22)}
+.rd-banner-action-primary{color:#fff;background:linear-gradient(110deg,#6024cf,#9844ed)}
+.rd-banner-action-primary:hover{color:#fff}
+.rd-banner-action-outline{color:#5426ad;background:rgba(255,255,255,.94);border:1px solid #bba5df}
+.rd-banner-action-outline:hover{color:#5426ad;background:#fff}
+.rd-banner-action span{font-size:20px}
+.rd-banner-action:focus-visible{outline:3px solid #25105f;outline-offset:4px}
 .rd-home .feature-grid{margin-top:30px}
-@media(max-width:760px){.rd-navbar{padding:12px 16px!important;gap:12px}.rd-mark-image{width:44px;height:44px}.rd-brand-title{font-size:22px!important}.rd-brand-sub{font-size:9px!important}.rd-links{gap:14px!important;flex-wrap:wrap;justify-content:center}.rd-links a{font-size:13px!important}.rd-auth a{min-width:0!important;padding:9px 12px!important;font-size:12px!important}.rd-home-wrap{padding:14px 10px 35px!important}.rd-home-banner{border-radius:14px}.rd-banner-get-started{left:6.3%;top:62.4%;width:14.3%;height:7.4%}.rd-banner-login{left:21.8%;top:62.4%;width:10.7%;height:7.4%}}
+@media(max-width:760px){.rd-navbar{padding:12px 16px!important;gap:12px}.rd-mark-image{width:44px;height:44px}.rd-brand-title{font-size:22px!important}.rd-brand-sub{font-size:9px!important}.rd-links{gap:14px!important;flex-wrap:wrap;justify-content:center}.rd-links a{font-size:13px!important}.rd-auth a{min-width:0!important;padding:9px 12px!important;font-size:12px!important}.rd-home-wrap{padding:14px 10px 35px!important}.rd-home-banner{border-radius:14px}.rd-banner-actions{left:5.5%;top:34.5%;gap:9px}.rd-banner-action{min-height:42px;padding:0 13px;border-radius:12px;font-size:13px}.rd-banner-action span{font-size:16px}}
 @media(max-width:460px){.rd-navbar{justify-content:center}.rd-branding{width:100%;justify-content:center}.rd-links{order:3;width:100%}.rd-auth{position:absolute;right:12px;top:12px}.rd-brand-sub{letter-spacing:.6px!important}}
 
-
-/* Visible account actions placed directly below the hero description */
-.rd-banner-actions{
-  position:absolute;
-  z-index:5;
-  left:6.3%;
-  top:62.1%;
-  display:flex;
-  align-items:center;
-  gap:14px;
-  line-height:1;
-}
-.rd-banner-action{
-  box-sizing:border-box;
-  min-height:clamp(44px,4vw,62px);
-  padding:0 clamp(15px,1.8vw,28px);
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  border-radius:17px;
-  text-decoration:none;
-  white-space:nowrap;
-  font-family:Arial,sans-serif;
-  font-size:clamp(13px,1.15vw,18px);
-  font-weight:800;
-  box-shadow:0 9px 22px rgba(70,35,130,.17);
-  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
-}
-.rd-banner-action:hover{transform:translateY(-2px);box-shadow:0 13px 26px rgba(70,35,130,.23)}
-.rd-banner-action-primary{
-  min-width:clamp(135px,12.2%,202px);
-  color:#fff;
-  background:linear-gradient(110deg,#6423d1 0%,#9848e9 100%);
-}
-.rd-banner-action-primary:hover{color:#fff;filter:brightness(1.04)}
-.rd-banner-action-outline{
-  min-width:clamp(122px,11.2%,185px);
-  color:#5928ae;
-  background:rgba(255,255,255,.94);
-  border:1.5px solid #c7b3e8;
-}
-.rd-banner-action-outline:hover{color:#5928ae;background:#fff}
-.rd-banner-action span{font-size:1.15em;line-height:1}
-@media(max-width:760px){
-  .rd-banner-actions{left:6.3%;top:62.1%;gap:7px}
-  .rd-banner-action{min-height:clamp(28px,7vw,44px);padding:0 9px;border-radius:10px;gap:5px;font-size:clamp(9px,2.4vw,13px);box-shadow:0 5px 12px rgba(70,35,130,.16)}
-  .rd-banner-action-primary{min-width:0;width:clamp(94px,29vw,135px)}
-  .rd-banner-action-outline{min-width:0;width:clamp(82px,25vw,116px)}
-}
+@media(max-width:520px){.rd-banner-actions{top:35%;left:5%;gap:6px}.rd-banner-action{min-height:34px;padding:0 9px;font-size:11px;border-radius:10px}.rd-banner-action span{font-size:13px}}
