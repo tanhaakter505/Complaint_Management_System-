@@ -1,1 +1,214 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Register | ResolveDesk</title><link rel="stylesheet" href="assets/style.css"></head><body><header class="topbar"><a class="brand" href="index.html"><span class="brand-mark">R</span>ResolveDesk<small>COMPLAINT MANAGEMENT SYSTEM</small></a><nav><a href="index.html">Home</a><a href="login.html">Login</a></nav></header><main class="container"><section class="narrow-card"><span class="eyebrow">JOIN RESOLVEDESK</span><h2>Create an account</h2><p class="subtle">Create your secure ResolveDesk account.</p><form class="form-stack" id="registerForm"><label>Full name<input name="name" required placeholder="Your name"></label><label>Email address<input name="email" type="email" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></label><button class="btn btn-primary full">Create account</button></form><div class="login-error" id="registerError" role="alert" style="display:none"></div><p class="subtle" id="registerInfo" aria-live="polite"></p><p class="subtle">Already registered? <a href="login.html">Sign in</a></p></section></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/supabase-config.js"></script><script src="assets/app.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Create Account | ResolveDesk</title>
+
+    <link rel="stylesheet" href="assets/style.css">
+
+    <style>
+        .register-wrapper {
+            max-width: 520px;
+            margin: 45px auto;
+            padding: 20px;
+        }
+
+        .register-card {
+            background: #ffffff;
+            padding: 35px;
+            border-radius: 20px;
+            box-shadow: 0 15px 50px rgba(30, 40, 80, 0.09);
+        }
+
+        .register-card h2 {
+            font-size: 28px;
+            margin: 10px 0;
+        }
+
+        .register-form {
+            display: grid;
+            gap: 17px;
+            margin-top: 25px;
+        }
+
+        .register-form label {
+            font-size: 13px;
+            font-weight: 700;
+            color: #39445a;
+        }
+
+        .register-form input {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 8px;
+            padding: 14px;
+            border: 1px solid #e2e6ef;
+            border-radius: 10px;
+            background: #fbfcff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .register-form input:focus {
+            border-color: #8272e8;
+            box-shadow: 0 0 0 3px #8272e81a;
+        }
+
+        .register-message {
+            display: none;
+            padding: 13px;
+            border-radius: 10px;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .register-message.show {
+            display: block;
+        }
+
+        .register-message.success {
+            background: #eaf8ef;
+            color: #18743c;
+        }
+
+        .register-message.error {
+            background: #fff0f0;
+            color: #a63d4c;
+        }
+
+        .register-footer {
+            text-align: center;
+            margin-top: 22px;
+            font-size: 13px;
+        }
+
+        .register-footer a {
+            color: #6955d9;
+            font-weight: 700;
+        }
+
+        @media(max-width: 600px) {
+            .register-wrapper {
+                margin: 20px auto;
+            }
+
+            .register-card {
+                padding: 25px 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="topbar">
+    <a class="brand" href="index.html">
+        <span class="brand-mark">R</span>
+        ResolveDesk
+        <small>COMPLAINT MANAGEMENT SYSTEM</small>
+    </a>
+
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="login.html">Login</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section class="register-wrapper">
+
+        <div class="register-card">
+
+            <span class="eyebrow">JOIN RESOLVEDESK</span>
+
+            <h2>Create an account</h2>
+
+            <p class="subtle">
+                Create your secure ResolveDesk account.
+            </p>
+
+            <form id="registerForm" class="register-form">
+
+                <label>
+                    Full Name
+                    <input
+                        type="text"
+                        name="name"
+                        id="registerName"
+                        placeholder="Enter your full name"
+                        autocomplete="name"
+                        required>
+                </label>
+
+                <label>
+                    Email Address
+                    <input
+                        type="email"
+                        name="email"
+                        id="registerEmail"
+                        placeholder="you@example.com"
+                        autocomplete="email"
+                        required>
+                </label>
+
+                <label>
+                    Password
+                    <input
+                        type="password"
+                        name="password"
+                        id="registerPassword"
+                        placeholder="At least 8 characters"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required>
+                </label>
+
+                <label>
+                    Confirm Password
+                    <input
+                        type="password"
+                        id="confirmPassword"
+                        placeholder="Enter password again"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required>
+                </label>
+
+                <div
+                    id="registerMessage"
+                    class="register-message"
+                    role="alert"
+                    aria-live="polite">
+                </div>
+
+                <button
+                    type="submit"
+                    class="btn btn-primary full"
+                    id="registerButton">
+                    Create Account
+                </button>
+
+            </form>
+
+            <div class="register-footer">
+                Already have an account?
+                <a href="login.html">Sign in</a>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-config.js?v=6"></script>
+<script src="assets/register.js?v=6"></script>
+
+</body>
+</html>
