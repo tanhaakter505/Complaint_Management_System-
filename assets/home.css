@@ -35,3 +35,20 @@
 .rd-contact-aside{background:linear-gradient(150deg,#2a1c49,#493078);color:#fff}.rd-contact-aside h2{color:#fff}.rd-contact-aside p{color:#ded6ee}.rd-contact-point{border-top:1px solid #ffffff2e;border-bottom:1px solid #ffffff2e;padding:17px 0;margin:22px 0;display:grid;gap:5px}.rd-contact-point span{font-size:13px;line-height:1.7;color:#d8d0e9}.rd-contact-form{display:flex;flex-direction:column;gap:9px}.rd-contact-form label{font-size:12px;font-weight:800;color:#4b4560}.rd-contact-form input,.rd-contact-form textarea{width:100%;border:1px solid #e3deed;border-radius:10px;padding:13px 14px;font:14px Arial,sans-serif;background:#fcfbff;margin:0 0 9px}.rd-contact-form textarea{resize:vertical}.rd-contact-form .rd-action{border:0;cursor:pointer;align-self:flex-start}.rd-contact-success{margin:5px 0 0;padding:12px 14px;border-radius:10px;background:#e6f8ef;color:#247a56;font-size:13px}
 @media(max-width:850px){.rd-info-grid{grid-template-columns:1fr}.rd-feature-list{grid-template-columns:1fr}.rd-contact-layout{grid-template-columns:1fr}.rd-callout{align-items:flex-start;flex-direction:column}}
 @media(max-width:700px){.rd-page-wrap{padding:25px 14px 45px}.rd-page-hero{padding:35px 23px;border-radius:20px}.rd-page-hero h1{font-size:38px;letter-spacing:-1px}.rd-page-hero p{font-size:14px}.rd-info-card,.rd-feature-card,.rd-contact-aside,.rd-contact-form{padding:21px}.rd-feature-card{grid-template-columns:43px 1fr;gap:12px}.rd-feature-number{width:40px;height:40px}.rd-callout{padding:25px 22px}.rd-callout h2{font-size:21px}}
+
+
+/* ResolveDesk visual refresh: reference-matched purple hero banner */
+.rd-home{background:#f6f0ff!important;color:#21143f}
+.rd-navbar{background:rgba(35,19,67,.97)!important}
+.rd-mark-image{width:58px;height:58px;object-fit:cover;border-radius:16px;display:block;box-shadow:0 5px 18px #7b35d644}
+.rd-home-wrap{width:min(1680px,100%);padding:28px clamp(12px,3vw,46px) 58px!important}
+.rd-home-banner{position:relative;width:100%;overflow:hidden;border-radius:26px;background:#eadcff;box-shadow:0 20px 55px rgba(72,35,130,.16);line-height:0}
+.rd-home-banner-image{display:block;width:100%;height:auto;aspect-ratio:1648/928;object-fit:cover}
+.rd-banner-hotspot{position:absolute;display:block;z-index:2;border-radius:999px;outline-offset:4px}
+/* Clickable regions align with the two CTA buttons rendered in the banner artwork. */
+.rd-banner-get-started{left:6.3%;top:62.4%;width:14.3%;height:7.4%}
+.rd-banner-login{left:21.8%;top:62.4%;width:10.7%;height:7.4%}
+.rd-banner-hotspot:focus-visible{outline:3px solid #25105f;background:rgba(255,255,255,.18)}
+.rd-home .feature-grid{margin-top:30px}
+@media(max-width:760px){.rd-navbar{padding:12px 16px!important;gap:12px}.rd-mark-image{width:44px;height:44px}.rd-brand-title{font-size:22px!important}.rd-brand-sub{font-size:9px!important}.rd-links{gap:14px!important;flex-wrap:wrap;justify-content:center}.rd-links a{font-size:13px!important}.rd-auth a{min-width:0!important;padding:9px 12px!important;font-size:12px!important}.rd-home-wrap{padding:14px 10px 35px!important}.rd-home-banner{border-radius:14px}.rd-banner-get-started{left:6.3%;top:62.4%;width:14.3%;height:7.4%}.rd-banner-login{left:21.8%;top:62.4%;width:10.7%;height:7.4%}}
+@media(max-width:460px){.rd-navbar{justify-content:center}.rd-branding{width:100%;justify-content:center}.rd-links{order:3;width:100%}.rd-auth{position:absolute;right:12px;top:12px}.rd-brand-sub{letter-spacing:.6px!important}}
