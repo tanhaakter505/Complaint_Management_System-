@@ -1,29 +1,22 @@
-# ResolveDesk — Static Website Demo
+# ResolveDesk
 
-This package is a **static front-end demonstration** of ResolveDesk, a Complaint Management System concept.
+ResolveDesk is a browser-based complaint management workspace connected to Supabase Authentication and PostgreSQL.
 
-## Pages
-- `index.html` — landing page
-- `about.html` — About page
-- `features.html` — Features page
-- `contact.html` — Contact page (demo confirmation only)
-- `login.html` — demo sign-in screen
-- `register.html` — demo registration screen
-- `dashboard.html` — sample dashboard and complaint list
-- `submit-complaint.html` — demo complaint submission form
+## Setup
+1. Create/open the Supabase project.
+2. In Authentication settings, configure the allowed site URL and email confirmation behavior.
+3. Open SQL Editor and run `SUPABASE_SETUP.sql`.
+4. Check `assets/supabase-config.js` and confirm the project URL and publishable key are correct. Never put a service-role/secret key in browser code.
+5. Publish the repository using GitHub Pages.
+6. Register accounts through `register.html`. New accounts receive the `user` role automatically. Assign elevated roles (`admin`, `manager`, `staff`) only through a trusted administrator process in Supabase.
 
-## Run locally
-Open `index.html` in a browser, or use VS Code Live Server. No PHP, MySQL, XAMPP, or build step is required.
+## Live features in this build
+- Supabase email/password registration and login.
+- Database-backed profiles and role checks.
+- Complaint submission and complaint listing from `resolvedesk_complaints`.
+- Role-filtered complaint visibility and administrator profile listing.
 
-## Publish with GitHub Pages
-1. Create a public GitHub repository.
-2. Upload the contents of this folder (make sure `index.html` is in the repository root).
-3. Open **Settings → Pages**.
-4. Under **Build and deployment**, choose **Deploy from a branch**.
-5. Select branch `main` and folder `/ (root)`, then Save.
-6. Wait for GitHub Pages to publish the site. The public URL will be shown in the Pages section.
+No seeded demo users, sample complaint rows, or browser-local complaint storage are used.
 
-## Important limitations
-This is a front-end-only prototype. GitHub Pages serves static files and cannot run PHP or connect to MySQL. Login and registration are simulated; they do not provide real authentication or create server-side accounts. Demo complaint submissions are stored in the current browser's `localStorage` only and are not visible to other users or administrators. Dashboard figures and sample records are illustrative. Do not enter real personal or confidential information.
-
-The original PHP/MySQL application is not included in this static deployment package. Keep a separate backup of the original backend project if you still need the full XAMPP version.
+## Important
+This is a client-side GitHub Pages application. Row Level Security is enabled by the SQL setup for the tables used here. Do not expose a Supabase service-role key. Staff assignment, manager department scoping, notifications, reporting, and profile photo storage are not implemented in this build yet; the corresponding UI should not be treated as active functionality.
