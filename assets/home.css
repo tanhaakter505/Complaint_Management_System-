@@ -52,15 +52,3 @@
 .rd-home .feature-grid{margin-top:30px}
 @media(max-width:760px){.rd-navbar{padding:12px 16px!important;gap:12px}.rd-mark-image{width:44px;height:44px}.rd-brand-title{font-size:22px!important}.rd-brand-sub{font-size:9px!important}.rd-links{gap:14px!important;flex-wrap:wrap;justify-content:center}.rd-links a{font-size:13px!important}.rd-auth a{min-width:0!important;padding:9px 12px!important;font-size:12px!important}.rd-home-wrap{padding:14px 10px 35px!important}.rd-home-banner{border-radius:14px}.rd-banner-get-started{left:6.3%;top:62.4%;width:14.3%;height:7.4%}.rd-banner-login{left:21.8%;top:62.4%;width:10.7%;height:7.4%}}
 @media(max-width:460px){.rd-navbar{justify-content:center}.rd-branding{width:100%;justify-content:center}.rd-links{order:3;width:100%}.rd-auth{position:absolute;right:12px;top:12px}.rd-brand-sub{letter-spacing:.6px!important}}
-
-
-/* Modern, accessible CTA buttons over the hero artwork */
-.rd-banner-actions{position:absolute;z-index:3;left:5.6%;top:60.2%;display:flex;align-items:center;gap:16px;padding:9px;border-radius:24px;background:rgba(250,245,255,.76);border:1px solid rgba(255,255,255,.8);box-shadow:0 10px 28px rgba(67,35,126,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);line-height:1}
-.rd-banner-action{min-height:54px;padding:0 25px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:11px;text-decoration:none;font:700 17px/1.1 'DM Sans',Arial,sans-serif;transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
-.rd-banner-action-primary{min-width:205px;color:#fff;background:linear-gradient(110deg,#9635ed 0%,#6828d5 55%,#3d159f 100%);box-shadow:0 9px 20px rgba(79,29,171,.28),inset 0 1px 0 rgba(255,255,255,.28)}
-.rd-banner-action-primary:hover{color:#fff;transform:translateY(-2px);box-shadow:0 13px 25px rgba(79,29,171,.34)}
-.rd-banner-action-outline{min-width:145px;color:#351477;background:rgba(255,255,255,.88);border:1.5px solid #7541d7;box-shadow:0 5px 14px rgba(68,37,128,.08)}
-.rd-banner-action-outline:hover{color:#351477;background:#fff;transform:translateY(-2px)}
-.rd-banner-action:focus-visible{outline:3px solid #28105f;outline-offset:4px}
-@media(max-width:760px){.rd-banner-actions{left:4.5%;top:59.2%;gap:7px;padding:5px;border-radius:16px}.rd-banner-action{min-height:35px;padding:0 11px;font-size:11px;gap:5px}.rd-banner-action-primary{min-width:112px}.rd-banner-action-outline{min-width:75px}}
-@media(max-width:420px){.rd-banner-actions{top:58.5%;left:3.5%;gap:5px}.rd-banner-action{min-height:30px;padding:0 8px;font-size:9px}.rd-banner-action-primary{min-width:92px}.rd-banner-action-outline{min-width:62px}}
