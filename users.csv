@@ -1,0 +1,5 @@
+name,email,password,role,status,security_answer,reset_count,failed_attempts,lock_until
+tanha,tanha@gmail.com,6d884295$22ecd9db9afddc65,User,1,36702946$0b6797a80ed30e05,0,0,0
+taha,taha@gmail.com,2f4264c8$17fc9eefd80c36e5,Support Staff,2,04f25cb0$1d6d9001c8786e8d,0,0,0
+nusrat,nusrat@gmail.com,6fba782b$bfc90356a9dff605,Support Staff,1,18ee50cf$45143f3cc6a9b2a5,0,0,0
+noyon,noyon@gmail.com,415d330e$25abfa8d931351a5,Department Manager,1,30202ded$1659b8acf14e4c9d,0,0,0
