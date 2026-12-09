@@ -24,3 +24,18 @@
 /* Profile photo preview lightbox */
 .rd-photo-lightbox{display:none;position:fixed;inset:0;z-index:120;background:#120b28d9;align-items:center;justify-content:center;padding:22px;cursor:zoom-out}.rd-photo-lightbox.open{display:flex}.rd-photo-lightbox img{display:block;width:min(78vw,520px);height:min(78vw,520px);max-width:80vh;max-height:80vh;object-fit:cover;object-position:center;border:6px solid #fff;border-radius:50%;box-shadow:0 24px 80px #0008}.rd-photo-lightbox button{position:absolute;top:20px;right:24px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#24183f;font-size:26px;cursor:pointer}
 .rd-avatar-image{overflow:hidden}
+
+/* Profile photo, notification center and push preference */
+.rd-avatar-image{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+.rd-photo-editor{display:flex;align-items:center;gap:13px;padding:12px;background:#f8f6ff;border:1px solid #eee9fb;border-radius:12px;margin:12px 0}
+.rd-photo-preview{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(140deg,#a56bff,#6334d9);color:#fff;font-size:20px;font-weight:800}
+.rd-photo-editor b,.rd-photo-editor small{display:block}.rd-photo-editor b{font-size:11px;color:#37304f}.rd-photo-editor small{font-size:9px;color:#85819b;margin:3px 0 7px}.rd-photo-editor input{max-width:100%;font-size:10px!important;padding:7px!important;background:#fff}
+.rd-notification-toggle{display:flex!important;grid-template-columns:auto 1fr;align-items:center;gap:9px!important;padding:11px 12px;background:#f8f6ff;border-radius:9px}.rd-notification-toggle input{width:17px;height:17px;accent-color:#6837d9}
+.rd-notifications-card{width:min(100%,560px);max-height:82vh;overflow:auto}.rd-notifications-list{display:grid;gap:9px;max-height:52vh;overflow:auto;margin-top:18px}.rd-notification-item{padding:13px;border:1px solid #eeeaf6;border-radius:11px;background:#fff}.rd-notification-item.unread{border-color:#cfc0fa;background:#faf8ff}.rd-notification-item b{display:block;color:#2d2745;font-size:12px}.rd-notification-item p{margin:5px 0;color:#68647a;font-size:11px;line-height:1.5}.rd-notification-item small{color:#9993ad;font-size:9px}
+
+/* Admin user-management controls */
+.rd-user-name,.rd-user-role{width:100%;min-width:125px;padding:10px 12px;border:1px solid var(--rd-border,#e5e7eb);border-radius:10px;background:#fff;color:var(--rd-text,#241b3a);font:inherit}
+.rd-user-name:disabled,.rd-user-role:disabled{background:#f4f1f8;color:#777;cursor:not-allowed}
+.rd-save-user{white-space:nowrap;padding:9px 15px}
+#userManagementRows tr[hidden]{display:none}
+#userSearch{width:min(100%,360px)}
