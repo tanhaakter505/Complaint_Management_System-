@@ -86,3 +86,8 @@ body:not(.rd-app){background:#f7f6fc;color:var(--rd-ink)}
 .rd-branding,.rd-brand{align-items:center}
 .rd-brand .rd-logo-image,.brand .rd-logo-image{margin-right:10px}
 @media(max-width:600px){.rd-logo-image{width:38px;height:38px;flex-basis:38px}}
+
+/* ResolveDesk icon sizing fix: use the standalone square brand mark across all pages. */
+.rd-logo-image{width:48px;height:48px;flex:0 0 48px;object-fit:cover;padding:0;background:transparent;border-radius:13px;box-shadow:none}
+.rd-brand .rd-logo-image,.brand .rd-logo-image{margin-right:10px}
+@media(max-width:600px){.rd-logo-image{width:42px;height:42px;flex-basis:42px}}
