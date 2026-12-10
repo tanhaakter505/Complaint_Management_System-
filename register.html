@@ -1,68 +1,298 @@
 
 <!DOCTYPE html>
 <html lang="en">
-<head><link rel="icon" type="image/webp" href="assets/resolvedesk-logo-icon.png">
+
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4eaff">
 
     <title>Create Account | ResolveDesk</title>
 
+    <link rel="icon" type="image/png" href="assets/resolvedesk-logo-icon.png">
+
     <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/visual-system.css?v=20261210-1">
 
     <style>
-        .register-wrapper {
+
+        /* ===============================
+           REGISTRATION PAGE BACKGROUND
+        =============================== */
+
+        body.register-page {
+            min-height: 100vh;
+            margin: 0;
+            position: relative;
+            overflow-x: hidden;
+
+            background:
+                radial-gradient(
+                    ellipse at 8% 8%,
+                    #d8a2ff 0,
+                    transparent 32%
+                ),
+                radial-gradient(
+                    ellipse at 93% 88%,
+                    #b8a0ff 0,
+                    transparent 35%
+                ),
+                linear-gradient(
+                    135deg,
+                    #f4eaff 0%,
+                    #f8f5ff 48%,
+                    #e9eaff 100%
+                );
+        }
+
+
+        /* ===============================
+           BACKGROUND DECORATIVE SHAPES
+        =============================== */
+
+        body.register-page::before,
+        body.register-page::after {
+            content: "";
+            position: fixed;
+            z-index: 0;
+            pointer-events: none;
+            border-radius: 48% 52% 58% 42%;
+        }
+
+        body.register-page::before {
+            width: 360px;
+            height: 360px;
+
+            left: -145px;
+            top: 17%;
+
+            transform: rotate(28deg);
+
+            background: linear-gradient(
+                145deg,
+                #a12df0,
+                #6d35e9,
+                #397cf0
+            );
+
+            opacity: .88;
+        }
+
+        body.register-page::after {
+            width: 390px;
+            height: 320px;
+
+            right: -155px;
+            bottom: 5%;
+
+            transform: rotate(-24deg);
+
+            background: linear-gradient(
+                145deg,
+                #a12bf0,
+                #6732df,
+                #4e74f4
+            );
+
+            opacity: .86;
+        }
+
+
+        /* ===============================
+           SMALL DECORATIVE CIRCLES
+        =============================== */
+
+        .register-orb {
+            position: fixed;
+            z-index: 0;
+
+            border-radius: 50%;
+            pointer-events: none;
+
+            background: linear-gradient(
+                135deg,
+                #b44cff,
+                #6432df 65%,
+                #3e8df4
+            );
+
+            box-shadow: 0 14px 34px #6334c533;
+        }
+
+        .register-orb.one {
+            width: 58px;
+            height: 58px;
+
+            top: 12%;
+            right: 16%;
+        }
+
+        .register-orb.two {
+            width: 42px;
+            height: 42px;
+
+            left: 13%;
+            bottom: 18%;
+        }
+
+
+        /* ===============================
+           HEADER AND MAIN CONTENT
+        =============================== */
+
+        .topbar {
+            position: relative;
+            z-index: 20;
+        }
+
+        body.register-page > main.container {
+            position: relative;
+            z-index: 1;
+
+            width: 100% !important;
+            max-width: none !important;
+
+            min-height: calc(100vh - 76px);
+
+            margin: 0 auto;
+            padding: 0 !important;
+
+            box-sizing: border-box;
+        }
+
+
+        /* ===============================
+           REGISTRATION CARD SIZE
+        =============================== */
+
+        body.register-page .register-wrapper {
+            display: block;
+
+            width: calc(100% - 32px);
             max-width: 520px;
-            margin: 45px auto;
-            padding: 20px;
+
+            margin: 30px auto 45px;
+            padding: 0;
+
+            box-sizing: border-box;
         }
 
-        .register-card {
-            background: #ffffff;
-            padding: 35px;
+        body.register-page .register-card {
+            position: relative;
+            z-index: 1;
+
+            width: 100%;
+            max-width: 100%;
+
+            padding: 32px;
+
+            box-sizing: border-box;
+
+            border: 1px solid rgba(255,255,255,.85);
             border-radius: 20px;
-            box-shadow: 0 15px 50px rgba(30, 40, 80, 0.09);
+
+            background: rgba(255,255,255,.82);
+
+            box-shadow:
+                0 20px 60px rgba(79,42,157,.15),
+                inset 0 1px 0 rgba(255,255,255,.9);
+
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
         }
 
-        .register-card h2 {
-            font-size: 28px;
-            margin: 10px 0;
+
+        /* ===============================
+           HEADING
+        =============================== */
+
+        body.register-page .register-card h2 {
+            margin: 12px 0;
+
+            color: #21164e;
+
+            font-size: 30px;
+            line-height: 1.2;
         }
 
-        .register-form {
+        body.register-page .register-card .subtle {
+            color: #655b83;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+
+        /* ===============================
+           REGISTRATION FORM
+        =============================== */
+
+        body.register-page .register-form {
             display: grid;
-            gap: 17px;
+
+            gap: 15px;
+
             margin-top: 25px;
         }
 
-        .register-form label {
-            font-size: 13px;
-            font-weight: 700;
-            color: #39445a;
-        }
-
-        .register-form input {
+        body.register-page .register-form label {
             display: block;
-            width: 100%;
-            box-sizing: border-box;
-            margin-top: 8px;
-            padding: 14px;
-            border: 1px solid #e2e6ef;
-            border-radius: 10px;
-            background: #fbfcff;
+
+            color: #43366e;
+
             font-size: 14px;
-            outline: none;
+            font-weight: 700;
         }
 
-        .register-form input:focus {
-            border-color: #8272e8;
-            box-shadow: 0 0 0 3px #8272e81a;
+        body.register-page .register-form input {
+            display: block;
+
+            width: 100%;
+            min-height: 50px;
+
+            box-sizing: border-box;
+
+            margin-top: 8px;
+            padding: 0 15px;
+
+            border: 1px solid rgba(115,87,177,.20);
+            border-radius: 12px;
+
+            background: rgba(255,255,255,.92);
+
+            color: #2e205b;
+
+            font-size: 15px;
+
+            outline: none;
+
+            box-shadow: 0 4px 14px rgba(64,35,127,.04);
+
+            transition:
+                border-color .2s ease,
+                box-shadow .2s ease;
         }
+
+        body.register-page .register-form input:focus {
+            border-color: #8b5be7;
+
+            box-shadow:
+                0 0 0 4px rgba(129,80,220,.12);
+        }
+
+
+        /* ===============================
+           FORM MESSAGES
+        =============================== */
 
         .register-message {
             display: none;
-            padding: 13px;
+
+            padding: 12px;
+
             border-radius: 10px;
+
             font-size: 13px;
+
             overflow-wrap: anywhere;
         }
 
@@ -80,136 +310,287 @@
             color: #a63d4c;
         }
 
+
+        /* ===============================
+           CREATE ACCOUNT BUTTON
+        =============================== */
+
+        body.register-page .register-form button {
+            width: 100%;
+            min-height: 50px;
+        }
+
+
+        /* ===============================
+           FOOTER
+        =============================== */
+
         .register-footer {
-            text-align: center;
             margin-top: 22px;
+
+            color: #574b78;
+
+            text-align: center;
             font-size: 13px;
         }
 
         .register-footer a {
-            color: #6955d9;
-            font-weight: 700;
+            margin-left: 5px;
+
+            color: #5e25c5;
+
+            font-weight: 800;
+            text-decoration: none;
         }
 
-        @media(max-width: 600px) {
-            .register-wrapper {
-                margin: 20px auto;
+        .register-footer a:hover {
+            text-decoration: underline;
+        }
+
+
+        /* ===============================
+           TABLET RESPONSIVE
+        =============================== */
+
+        @media (max-width: 768px) {
+
+            body.register-page::before {
+                width: 250px;
+                height: 250px;
+                left: -140px;
             }
 
-            .register-card {
+            body.register-page::after {
+                width: 270px;
+                height: 240px;
+                right: -160px;
+            }
+
+            body.register-page .register-wrapper {
+                margin: 24px auto 35px;
+            }
+
+            body.register-page .register-card {
+                padding: 30px;
+            }
+
+            .register-orb.one {
+                width: 48px;
+                height: 48px;
+                right: 8%;
+            }
+        }
+
+
+        /* ===============================
+           MOBILE RESPONSIVE
+        =============================== */
+
+        @media (max-width: 480px) {
+
+            body.register-page .register-wrapper {
+                width: calc(100% - 28px);
+                margin: 18px auto 30px;
+            }
+
+            body.register-page .register-card {
                 padding: 25px 20px;
+                border-radius: 17px;
+            }
+
+            body.register-page .register-card h2 {
+                font-size: 26px;
+            }
+
+            body.register-page .register-form input {
+                min-height: 48px;
+                font-size: 14px;
+            }
+
+            body.register-page::before {
+                width: 190px;
+                height: 190px;
+                left: -125px;
+            }
+
+            body.register-page::after {
+                width: 210px;
+                height: 190px;
+                right: -140px;
             }
         }
+
+
+        /* Reduced motion accessibility */
+
+        @media (prefers-reduced-motion: reduce) {
+            body.register-page .register-form input {
+                transition: none;
+            }
+        }
+
     </style>
-  <link rel="stylesheet" href="assets/visual-system.css?v=20261210-1">
+
 </head>
 
-<body>
 
-<header class="topbar">
-    <a class="brand" href="index.html">
-        <img class="rd-logo-image" src="assets/resolvedesk-logo-icon.png" alt="ResolveDesk logo">
-        ResolveDesk
-        <small>COMPLAINT MANAGEMENT SYSTEM</small>
-    </a>
+<body class="register-page">
 
-    <nav>
-        <a href="index.html">Home</a>
-        <a href="login.html">Login</a>
-    </nav>
-</header>
+    <!-- Background Decorative Circles -->
 
-<main class="container">
+    <div class="register-orb one" aria-hidden="true"></div>
+    <div class="register-orb two" aria-hidden="true"></div>
 
-    <section class="register-wrapper">
 
-        <div class="register-card">
+    <!-- HEADER -->
 
-            <span class="eyebrow">JOIN RESOLVEDESK</span>
+    <header class="topbar">
 
-            <h2>Create an account</h2>
+        <a class="brand" href="index.html">
 
-            <p class="subtle">
-                Create your secure ResolveDesk account.
-            </p>
+            <img
+                class="rd-logo-image"
+                src="assets/resolvedesk-logo-icon.png"
+                alt="ResolveDesk logo">
 
-            <form id="registerForm" class="register-form">
+            ResolveDesk
 
-                <label>
-                    Full Name
-                    <input
-                        type="text"
-                        name="name"
-                        id="registerName"
-                        placeholder="Enter your full name"
-                        autocomplete="name"
-                        required>
-                </label>
+            <small>COMPLAINT MANAGEMENT SYSTEM</small>
 
-                <label>
-                    Email Address
-                    <input
-                        type="email"
-                        name="email"
-                        id="registerEmail"
-                        placeholder="you@example.com"
-                        autocomplete="email"
-                        required>
-                </label>
+        </a>
 
-                <label>
-                    Password
-                    <input
-                        type="password"
-                        name="password"
-                        id="registerPassword"
-                        placeholder="At least 8 characters"
-                        minlength="8"
-                        autocomplete="new-password"
-                        required>
-                </label>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="login.html">Login</a>
+        </nav>
 
-                <label>
-                    Confirm Password
-                    <input
-                        type="password"
-                        id="confirmPassword"
-                        placeholder="Enter password again"
-                        minlength="8"
-                        autocomplete="new-password"
-                        required>
-                </label>
+    </header>
 
-                <div
-                    id="registerMessage"
-                    class="register-message"
-                    role="alert"
-                    aria-live="polite">
+
+    <!-- MAIN CONTENT -->
+
+    <main class="container">
+
+        <section class="register-wrapper">
+
+            <div class="register-card">
+
+                <span class="eyebrow">
+                    JOIN RESOLVEDESK
+                </span>
+
+                <h2>Create an account</h2>
+
+                <p class="subtle">
+                    Create your secure ResolveDesk account.
+                </p>
+
+
+                <!-- REGISTRATION FORM -->
+
+                <form id="registerForm" class="register-form">
+
+                    <label for="registerName">
+                        Full Name
+
+                        <input
+                            type="text"
+                            name="name"
+                            id="registerName"
+                            placeholder="Enter your full name"
+                            autocomplete="name"
+                            required>
+                    </label>
+
+
+                    <label for="registerEmail">
+                        Email Address
+
+                        <input
+                            type="email"
+                            name="email"
+                            id="registerEmail"
+                            placeholder="you@example.com"
+                            autocomplete="email"
+                            required>
+                    </label>
+
+
+                    <label for="registerPassword">
+                        Password
+
+                        <input
+                            type="password"
+                            name="password"
+                            id="registerPassword"
+                            placeholder="At least 8 characters"
+                            minlength="8"
+                            autocomplete="new-password"
+                            required>
+                    </label>
+
+
+                    <label for="confirmPassword">
+                        Confirm Password
+
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            placeholder="Enter password again"
+                            minlength="8"
+                            autocomplete="new-password"
+                            required>
+                    </label>
+
+
+                    <!-- MESSAGE -->
+
+                    <div
+                        id="registerMessage"
+                        class="register-message"
+                        role="alert"
+                        aria-live="polite">
+                    </div>
+
+
+                    <!-- SUBMIT BUTTON -->
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary full"
+                        id="registerButton">
+
+                        Create Account
+
+                    </button>
+
+                </form>
+
+
+                <!-- FOOTER -->
+
+                <div class="register-footer">
+
+                    Already have an account?
+
+                    <a href="login.html">Sign in</a>
+
                 </div>
 
-                <button
-                    type="submit"
-                    class="btn btn-primary full"
-                    id="registerButton">
-                    Create Account
-                </button>
-
-            </form>
-
-            <div class="register-footer">
-                Already have an account?
-                <a href="login.html">Sign in</a>
             </div>
 
-        </div>
+        </section>
 
-    </section>
+    </main>
 
-</main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js?v=20261210-1"></script>
-<script src="assets/register.js?v=20261210-1"></script>
+    <!-- SUPABASE -->
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script src="supabase-config.js?v=20261210-1"></script>
+
+    <script src="assets/register.js?v=20261210-1"></script>
 
 </body>
 </html>
