@@ -130,12 +130,31 @@
       client.channel('resolvedesk-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'resolvedesk_notifications',filter:`user_id=eq.${user.id}`},()=>{if(notificationModal?.classList.contains('open'))loadNotifications();const dot=$('.rd-icon-btn i');if(dot)dot.style.display='block';}).subscribe();
 
       const menus = {
-        admin:[['Overview','overview'],['All complaints','complaints'],['User management','users']],
-        manager:[['Overview','overview'],['Department complaints','complaints'],['Staff assignments','assignments']],
-        staff:[['Overview','overview'],['Assigned complaints','complaints']],
-        user:[['Overview','overview'],['My complaints','complaints'],['New complaint','new']]
+        admin:[
+          ['WORKSPACE',[['Overview','overview'],['Dashboard (Analytics)','analytics']]],
+          ['COMPLAINT MANAGEMENT',[['All Complaints','complaints'],['Complaint Approval','approvals'],['Assign to Manager','assign-manager'],['Complaint Categories','categories']]],
+          ['USER & ROLE MANAGEMENT',[['User Management','users'],['Manager Management','managers'],['Staff Management','staff-directory'],['Role & Permission','roles']]],
+          ['SYSTEM',[['Settings','settings'],['Notifications','notifications']]]
+        ],
+        manager:[
+          ['WORKSPACE',[['Overview','overview'],['Department Complaints','complaints'],['Assign to Staff','assignments'],['Staff Assignments','assignments'],['Complaint Progress','progress'],['Reports & Analytics','reports']]],
+          ['MANAGEMENT',[['Department Management','departments'],['Staff Management','staff-directory'],['Categories','categories'],['Notifications','notifications']]]
+        ],
+        staff:[
+          ['WORKSPACE',[['Overview','overview'],['Assigned Complaints','complaints'],['My Tasks','tasks'],['Update Progress','progress'],['Complaint History','history'],['My Performance','performance']]],
+          ['ACCOUNT',[['My Profile','profile'],['Settings','settings'],['Notifications','notifications']]]
+        ],
+        user:[
+          ['WORKSPACE',[['Overview','overview'],['My Complaints','complaints'],['New Complaint','new'],['Track Complaint','track'],['My Statistics','statistics'],['Notifications','notifications']]],
+          ['MY COMPLAINT SERVICES',[['Conversation','conversation'],['Complaint History','history'],['My Feedback','feedback']]],
+          ['ACCOUNT',[['My Profile','profile'],['Settings','settings']]]
+        ]
       };
-      nav.innerHTML = menus[role].map(([label,key]) => `<a href="#${key}" data-view="${key}"><span class="rd-nav-dot"></span>${esc(label)}</a>`).join('');
+      nav.innerHTML = menus[role].map(([group,items]) =>
+        `<div class="rd-nav-group"><div class="rd-nav-group-title">${esc(group)}</div>${items.map(([label,key]) =>
+          `<a href="#${key}" data-view="${key}"><span class="rd-nav-dot" aria-hidden="true"></span>${esc(label)}</a>`
+        ).join('')}</div>`
+      ).join('');
 
       const loadComplaints = async () => {
         let q = client.from('resolvedesk_complaints').select('id,title,category,priority,status,description,created_at,user_id,assigned_to').order('created_at',{ascending:false});
@@ -160,6 +179,44 @@
             try { const f=new FormData(ev.currentTarget); const {error}=await client.from('resolvedesk_complaints').insert({user_id:user.id,title:String(f.get('title')).trim(),category:String(f.get('category')),priority:String(f.get('priority')),description:String(f.get('description')).trim(),status:'Pending'}); if(error)throw error; show($('#dashMsg'),'Complaint submitted successfully.'); ev.currentTarget.reset(); }
             catch(ex){show($('#dashMsg'),ex.message,true);} finally{btn.disabled=false;btn.textContent='Submit complaint →';}
           });
+          return;
+        }
+        if (['analytics','reports','statistics'].includes(view)) view = 'overview';
+        if (['track','conversation','history','feedback','tasks','progress'].includes(view)) view = 'complaints';
+        if (view === 'notifications') {
+          $('#notificationsModal')?.classList.add('open');
+          $('#notificationsModal')?.setAttribute('aria-hidden','false');
+          return;
+        }
+        if (view === 'profile') {
+          $('#editProfileBtn')?.click();
+          return;
+        }
+        if (view === 'settings') {
+          $('#editProfileBtn')?.click();
+          return;
+        }
+        if (['approvals','assign-manager','categories','managers','staff-directory','roles','departments'].includes(view)) {
+          const titles = {
+            approvals:'Registration Approval', 'assign-manager':'Assign Complaints to Manager',
+            categories:'Complaint Categories', managers:'Manager Management',
+            'staff-directory':'Staff Management', roles:'Role & Permission',
+            departments:'Department Management'
+          };
+          const descriptions = {
+            approvals:'Review pending account registrations and approve or reject access.',
+            'assign-manager':'Manager assignment needs a manager_id field or a dedicated assignment workflow in the database.',
+            categories:'Manage complaint categories. A dedicated categories table is required for persistent category management.',
+            managers:'Manager accounts are listed in User Management. Use that page to review account roles.',
+            'staff-directory':'Staff accounts are listed in User Management or Staff Assignments.',
+            roles:'Role changes are managed securely from User Management.',
+            departments:'Department management requires a departments table and matching profile/complaint relationships.'
+          };
+          if (view === 'approvals' && role === 'admin') {
+            root.innerHTML = `<section class="rd-page-heading"><span class="rd-eyebrow">ACCOUNT REVIEW</span><h1>${esc(titles[view])}</h1><p>${esc(descriptions[view])}</p></section><section class="rd-card"><p>Approval status is not currently stored in the profiles schema supplied with this project. No approval action is shown to avoid changing accounts incorrectly.</p><a class="rd-btn rd-btn-primary" href="#users" data-view="users">Open User Management</a></section>`;
+          } else {
+            root.innerHTML = `<section class="rd-page-heading"><span class="rd-eyebrow">${esc(labels[role])} WORKSPACE</span><h1>${esc(titles[view])}</h1><p>${esc(descriptions[view])}</p></section><section class="rd-card"><p>This menu is available, but its full data operation needs the corresponding database fields/table and access policies. Existing complaint and account data have not been modified.</p></section>`;
+          }
           return;
         }
         if (view === 'users' && role === 'admin') {
