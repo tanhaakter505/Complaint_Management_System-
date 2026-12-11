@@ -1,249 +1,288 @@
-/* ResolveDesk: four role-specific static dashboard experiences.
-   Demo only: data is stored in this browser, not in a secure database. */
+/* ResolveDesk production application: Supabase Auth + role-aware database workflows. */
 (() => {
+  'use strict';
   const $ = (s, r = document) => r.querySelector(s);
-  const escapeHTML = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const ACCOUNTS = {
-    admin: {email:'admin@resolvedesk.com',password:'Admin123',name:'Alex Morgan',role:'admin',label:'Administrator'},
-    manager: {email:'manager@resolvedesk.com',password:'Manager123',name:'Jordan Lee',role:'manager',label:'Department Manager'},
-    staff: {email:'staff@resolvedesk.com',password:'Staff123',name:'Taylor Reed',role:'staff',label:'Support Staff'},
-    user: {email:'user@resolvedesk.com',password:'User123',name:'Demo User',role:'user',label:'User'}
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const labels = {admin:'Administrator', manager:'Manager', staff:'Support Staff', user:'User'};
+  const configUrl = window.RESOLVEDESK_SUPABASE_URL || window.SUPABASE_URL;
+  const configKey = window.RESOLVEDESK_SUPABASE_ANON_KEY || window.SUPABASE_ANON_KEY;
+  if (!window.supabase || !configUrl || !configKey) {
+    console.error('ResolveDesk: Supabase library/configuration is missing.');
+    const e = $('#loginError') || $('#registerMessage') || $('#dashboardRoot');
+    if (e) { e.textContent = 'Supabase could not be initialized. Check the project URL, publishable key and internet connection.'; e.style.display = 'block'; }
+    return;
+  }
+  const client = window.supabase.createClient(configUrl, configKey);
+  const show = (el, text, error=false) => { if (!el) return; el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; el.classList.toggle('is-error', !!error); el.classList.toggle('is-success', !!text && !error); };
+  const profileFor = async user => {
+    const {data,error} = await client.from('profiles').select('id,full_name,email,role,avatar_url').eq('id',user.id).single();
+    if (error || !data) throw new Error('Your profile is missing. Run the latest SUPABASE_SETUP.sql, then sign in again.');
+    return data;
   };
-  const SEED = [
-    {id:'RD-1024',title:'Internet connectivity issue in Lab 3',category:'Technical',date:'08 Dec 2026',priority:'High',status:'In Progress',owner:'Taylor Reed',submittedBy:'Tanvir Ahmed'},
-    {id:'RD-1023',title:'Classroom projector not working',category:'Facilities',date:'06 Dec 2026',priority:'Medium',status:'Resolved',owner:'Taylor Reed',submittedBy:'Sadia Islam'},
-    {id:'RD-1022',title:'Library access request',category:'Service',date:'04 Dec 2026',priority:'Low',status:'Pending',owner:'Unassigned',submittedBy:'Fahim Rahman'},
-    {id:'RD-1021',title:'Student portal login issue',category:'Technical',date:'03 Dec 2026',priority:'High',status:'In Progress',owner:'Taylor Reed',submittedBy:'Mousumi Akter'},
-    {id:'RD-1020',title:'Request for classroom maintenance',category:'Facilities',date:'02 Dec 2026',priority:'Medium',status:'Pending',owner:'Unassigned',submittedBy:'Rafiq Hasan'},
-    {id:'RD-1019',title:'Request for additional lab hours',category:'Academic',date:'01 Dec 2026',priority:'Low',status:'Resolved',owner:'Fahim Rahman',submittedBy:'Nabila Akter'}
-  ];
-  const read = (key, fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; } };
-  const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
-  const getSession = () => { try { return JSON.parse(sessionStorage.getItem('rd_demo_session') || 'null'); } catch { return null; } };
-  const getRows = () => [...SEED, ...read('rd_demo_complaints', [])];
-  const statusClass = s => s==='Resolved'?'green':s==='In Progress'?'blue':s==='Rejected'?'red':'amber';
-  const badge = s => `<span class="rd-badge ${statusClass(s)}">${escapeHTML(s)}</span>`;
 
-  // Existing login page uses these IDs. The same demo accounts continue to work.
+  // Login
   const loginForm = $('#roleLoginForm');
-  if (loginForm) loginForm.addEventListener('submit', e => {
-    e.preventDefault(); const role=$('#role').value, email=$('#email').value.trim().toLowerCase(), pass=$('#password').value, account=ACCOUNTS[role];
-    if (!account || account.email!==email || account.password!==pass) { $('#loginError')?.classList.add('show'); return; }
-    sessionStorage.setItem('rd_demo_session', JSON.stringify({...account})); location.href='dashboard.html';
+  if (loginForm) loginForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = loginForm.querySelector('[type="submit"]'), err = $('#loginError');
+    show(err, '');
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    try {
+      const email = $('#email').value.trim().toLowerCase();
+      const password = $('#password').value;
+      const role = $('#role').value;
+      const {data,error} = await client.auth.signInWithPassword({email,password});
+      if (error) throw error;
+      const profile = await profileFor(data.user);
+      if (profile.role !== role) {
+        await client.auth.signOut();
+        throw new Error(`This account is registered as ${labels[profile.role] || profile.role}. Select the matching role.`);
+      }
+      location.replace('dashboard.html');
+    } catch (ex) {
+      show(err, ex.message || 'Unable to sign in. Check your email and password.', true);
+      btn.disabled = false; btn.textContent = 'Continue to workspace →';
+    }
   });
-  $('#role')?.addEventListener('change', () => $('#loginError')?.classList.remove('show'));
 
-  // Registration remains a front-end demo and creates a regular user session.
-  $('[data-demo-register]')?.addEventListener('submit', e => {
-    e.preventDefault(); const f=new FormData(e.currentTarget); const user={name:f.get('name'),email:f.get('email'),role:'user',label:'User'};
-    sessionStorage.setItem('rd_demo_session',JSON.stringify(user)); location.href='dashboard.html';
+  // Registration (new public accounts receive the safe "user" role via SQL trigger)
+  const registerForm = $('#registerForm');
+  if (registerForm) registerForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = registerForm.querySelector('[type="submit"]');
+    const err = $('#registerMessage'), info = $('#registerInfo');
+    show(err,''); show(info,'');
+    btn.disabled = true; btn.textContent = 'Creating account…';
+    try {
+      const f = new FormData(registerForm);
+      const full_name = String(f.get('name') || '').trim();
+      const email = String(f.get('email') || '').trim().toLowerCase();
+      const password = String(f.get('password') || '');
+      const confirm = $('#confirmPassword')?.value;
+      if (password.length < 8) throw new Error('Password must contain at least 8 characters.');
+      if (confirm !== undefined && password !== confirm) throw new Error('Passwords do not match.');
+      const {data,error} = await client.auth.signUp({email,password,options:{data:{full_name}}});
+      if (error) throw error;
+      registerForm.reset();
+      show(err, data.session ? 'Account created. You can now sign in.' : 'Account created. Check your email to confirm it before signing in.');
+      err?.classList.add('is-success');
+    } catch (ex) { show(err, ex.message || 'Registration failed.', true); }
+    finally { btn.disabled = false; btn.textContent = 'Create Account'; }
   });
 
-  // Save a newly submitted complaint in this browser only.
-  $('[data-complaint-form]')?.addEventListener('submit', e => {
-    e.preventDefault(); const f=new FormData(e.currentTarget), rows=read('rd_demo_complaints',[]);
-    rows.unshift({id:'RD-'+Date.now().toString().slice(-6),title:f.get('title'),category:f.get('category'),priority:f.get('priority')||'Medium',description:f.get('description'),date:new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}),status:'Pending',owner:'Unassigned',submittedBy:getSession()?.name||'Demo User'});
-    save('rd_demo_complaints',rows); alert('Your demo complaint has been saved in this browser.'); location.href='dashboard.html';
+  // Standalone complaint form
+  const publicComplaintForm = $('[data-complaint-form]');
+  if (publicComplaintForm) publicComplaintForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = publicComplaintForm.querySelector('[type="submit"]');
+    btn.disabled = true; btn.textContent = 'Submitting…';
+    try {
+      const {data:{user},error:authError} = await client.auth.getUser();
+      if (authError || !user) throw new Error('Please sign in before submitting a complaint.');
+      const f = new FormData(publicComplaintForm);
+      const row = {user_id:user.id,title:String(f.get('title')||'').trim(),category:String(f.get('category')||'Other'),priority:String(f.get('priority')||'Medium'),description:String(f.get('description')||'').trim(),status:'Pending'};
+      const {error} = await client.from('resolvedesk_complaints').insert(row);
+      if (error) throw error;
+      alert('Complaint submitted successfully.');
+      location.href = 'dashboard.html';
+    } catch (ex) { alert(ex.message || 'Could not submit complaint.'); }
+    finally { btn.disabled = false; btn.textContent = 'Submit complaint'; }
   });
 
-  const root=$('#dashboardRoot'), nav=$('#sideNav');
+  // Role-based workspace
+  const root = $('#dashboardRoot'), nav = $('#sideNav');
   if (!root || !nav) return;
-  const session=getSession(); if(!session){location.replace('login.html');return;}
-  const role=ACCOUNTS[session.role]?session.role:'user';
-  const user={...ACCOUNTS[role],...session};
-  const photoKey = `rd_profile_photo_${role}`;
-  let profilePhoto = localStorage.getItem(photoKey) || '';
-  const cropKey = `rd_profile_crop_${role}`;
-  let photoCrop = read(cropKey, {x:50,y:50,zoom:100});
-  const cropStyle = () => `object-position:${photoCrop.x}% ${photoCrop.y}%;transform:scale(${photoCrop.zoom/100});transform-origin:center`;
-  const avatarMarkup = (name, photo, extra='') => photo ? `<img class="rd-avatar-image ${extra}" src="${photo}" alt="Profile photo" style="${cropStyle()}">` : escapeHTML((name||'U').charAt(0).toUpperCase());
-  const staff=[{name:'Taylor Reed',dept:'IT Support',assigned:8,active:5,rate:62},{name:'Sadia Islam',dept:'Facilities',assigned:6,active:4,rate:67},{name:'Fahim Rahman',dept:'Service',assigned:4,active:3,rate:75},{name:'Mousumi Akter',dept:'Academic',assigned:3,active:2,rate:66}];
-  const configs={
-    admin:{badge:'ADMINISTRATOR',title:'Admin Control Center',welcome:`Welcome back, ${user.name}!`,desc:'Manage complaints, people, assignments and overall service performance.',nav:[['▦','Overview','overview'],['▤','All complaints','complaints'],['♟','User management','users'],['▣','Staff assignments','assignments'],['▥','Reports & analytics','reports'],['⚙','System settings','settings'],['♙','My profile','profile']]},
-    manager:{badge:'DEPARTMENT MANAGER',title:'Manager Workspace',welcome:`Good to see you, ${user.name}.`,desc:'Review incoming issues, balance team workloads and keep resolutions moving.',nav:[['▦','Overview','overview'],['▤','Review complaints','complaints'],['▣','Staff assignments','assignments'],['▥','Team workload','workload'],['✓','Completed work','completed'],['♙','My profile','profile']]},
-    staff:{badge:'SUPPORT STAFF',title:'My Workbench',welcome:`Ready to help, ${user.name}?`,desc:'Work through your assigned requests, update progress and close completed tasks.',nav:[['▦','Overview','overview'],['▤','Assigned complaints','complaints'],['◷','In progress','progress'],['✓','Completed work','completed'],['♙','My profile','profile']]},
-    user:{badge:'USER WORKSPACE',title:'My Dashboard',welcome:`Welcome to ResolveDesk, ${user.name}.`,desc:'Submit a concern, follow its progress and keep track of every response.',nav:[['▦','Overview','overview'],['＋','New complaint','new'],['▤','My complaints','complaints'],['⌕','Track a complaint','track'],['♙','My profile','profile']]}
-  };
-  const config=configs[role];
-  $('#sideName').textContent=user.name; $('#sideRole').textContent=user.label; $('#sideAvatar').innerHTML=avatarMarkup(user.name,profilePhoto);
-  $('#todayDate').textContent=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); $('#roleBadge').textContent=user.label+' ▾';
-  nav.innerHTML=config.nav.map((n,i)=>`<a href="#${n[2]}" data-view="${n[2]}" class="${i===0?'active':''}"><span>${n[0]}</span>${n[1]}</a>`).join('');
+  (async () => {
+    let user, profile, role, rows = [];
+    try {
+      const {data,error} = await client.auth.getUser();
+      if (error || !data.user) { location.replace('login.html'); return; }
+      user = data.user;
+      profile = await profileFor(user);
+      role = profile.role;
+      if (!labels[role]) throw new Error('Your account has an unsupported role. Contact an administrator.');
+      let displayName = profile.full_name || profile.email || 'User';
+      $('#sideName').textContent = displayName;
+      $('#sideRole').textContent = labels[role];
+      $('#todayDate').textContent = new Date().toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
+      $('#roleBadge').textContent = labels[role];
 
-  function stats(items){return `<div class="rd-stats">${items.map(x=>`<article class="rd-stat"><span class="rd-stat-icon ${x[3]}">${x[0]}</span><div><strong>${x[1]}</strong><small>${x[2]}</small></div></article>`).join('')}</div>`;}
-  function complaintRows(items, withOwner=false){
-    return `<tbody>${items.length ? items.map(x=>`<tr><td><strong>${escapeHTML(x.title)}</strong><span class="rd-subtle">#${escapeHTML(x.id)}</span></td><td>${escapeHTML(x.category)}</td>${withOwner?`<td>${escapeHTML(x.submittedBy||'Demo User')}</td><td>${escapeHTML(x.owner||'Unassigned')}</td>`:`<td>${escapeHTML(x.date)}</td>`}<td>${badge(x.priority)}</td><td>${badge(x.status)}</td><td><button type="button" class="rd-btn rd-btn-light" data-action="view" data-id="${escapeHTML(x.id)}">View</button></td></tr>`).join('') : '<tr><td class="rd-empty" colspan="7">No complaints match your filters.</td></tr>'}</tbody>`;
-  }
-  function table(items, withOwner=false){return `<div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>COMPLAINT</th><th>CATEGORY</th>${withOwner?'<th>SUBMITTED BY</th><th>ASSIGNED TO</th>':'<th>DATE</th>'}<th>PRIORITY</th><th>STATUS</th><th>ACTION</th></tr></thead>${complaintRows(items,withOwner)}</table></div>`;}
-  function pageHead(title,desc,action=''){return `<div class="rd-page-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`;}
-  function hero(){return `<section class="rd-hero"><div><span class="rd-eyebrow">${config.badge}</span><h1>${config.welcome}</h1><p>${config.desc}</p></div><div class="rd-hero-mark">✓</div></section>`;}
-  function chartCard(){return `<section class="rd-card"><h3>Complaint activity · Last 7 days</h3><div class="rd-chart">${[35,52,45,72,58,83,66,92,74,86,61,78].map((v,i)=>`<div class="rd-bar" style="height:${v}%"><small>${['M','T','W','T','F','S','S','M','T','W','T','F'][i]}</small></div>`).join('')}</div></section>`;}
-  function actionsCard(items){return `<section class="rd-card"><h3>Quick actions</h3><div class="rd-actions">${items.map(a=>`<a href="#${a[2]}" class="rd-action" data-view="${a[2]}"><span>${a[0]}</span>${a[1]}</a>`).join('')}</div></section>`;}
-  function baseOverview(){const all=getRows();let visible=all;
-    if(role==='user')visible=all.filter(x=>x.submittedBy===user.name || x.submittedBy==='Demo User').slice(0,5);
-    if(role==='staff')visible=all.filter(x=>x.owner===user.name || x.owner==='Taylor Reed');
-    const counts={total:visible.length,progress:visible.filter(x=>x.status==='In Progress').length,resolved:visible.filter(x=>x.status==='Resolved').length,pending:visible.filter(x=>x.status==='Pending').length};
-    let cards,quick;
-    if(role==='admin'){cards=[['▤',counts.total,'Total complaints','violet'],['◷',counts.progress,'In progress','blue'],['✓',counts.resolved,'Resolved','green'],['●',counts.pending,'Pending review','amber']];quick=[['＋','Create complaint','complaints'],['♟','Manage users','users'],['▣','Assign staff','assignments'],['▥','View reports','reports']];}
-    else if(role==='manager'){cards=[['▤',counts.total,'Team complaints','violet'],['◷',counts.progress,'In progress','blue'],['✓',counts.resolved,'Resolved','green'],['●',counts.pending,'Awaiting assignment','amber']];quick=[['▤','Review queue','complaints'],['▣','Assign staff','assignments'],['▥','Team workload','workload'],['✓','Completed work','completed']];}
-    else if(role==='staff'){cards=[['▤',visible.length,'Assigned to me','violet'],['◷',counts.progress,'In progress','blue'],['✓',counts.resolved,'Completed','green'],['●',counts.pending,'Waiting','amber']];quick=[['▤','My assigned tasks','complaints'],['◷','In progress','progress'],['✓','Completed work','completed']];}
-    else {cards=[['▤',visible.length,'My complaints','violet'],['◷',counts.progress,'In progress','blue'],['✓',counts.resolved,'Resolved','green'],['●',counts.pending,'Pending','amber']];quick=[['＋','Submit complaint','new'],['▤','My complaints','complaints'],['⌕','Track a complaint','track']];}
-    return hero()+pageHead(config.title,config.desc)+stats(cards)+`<div class="rd-grid">${chartCard()}${actionsCard(quick)}</div><section class="rd-table-card"><div class="rd-table-head"><h3>${role==='user'?'My recent complaints':role==='staff'?'My assigned tasks':role==='manager'?'Team complaint queue':'Recent complaints'}</h3><a class="rd-btn rd-btn-light" href="#complaints" data-view="complaints">View all →</a></div>${table(visible.slice(0,5),role==='admin'||role==='manager')}</section><div class="rd-note">Static prototype: sample records and changes are saved only in this browser. This is not connected to a shared database.</div>`;
-  }
-  let activeComplaintMode='';
-  function complaintPage(mode=''){activeComplaintMode=mode;let items=getRows();if(role==='user')items=items.filter(x=>x.submittedBy===user.name||x.submittedBy==='Demo User');if(role==='staff')items=items.filter(x=>x.owner===user.name||x.owner==='Taylor Reed');if(mode==='progress')items=items.filter(x=>x.status==='In Progress');if(mode==='completed')items=items.filter(x=>x.status==='Resolved');
-    const title=role==='user'?'My Complaints':role==='staff'?'Assigned Complaints':role==='manager'?'Review Complaints':'All Complaints';
-    return pageHead(title,'Search and review complaint records across your workspace.',role==='user'?'<a class="rd-btn rd-btn-primary" href="submit-complaint.html">＋ New complaint</a>':'')+`<div class="rd-table-card"><div class="rd-toolbar"><input id="tableSearch" type="search" placeholder="Search by ID, title, category..."><select id="statusFilter"><option value="">All statuses</option><option>Pending</option><option>In Progress</option><option>Resolved</option></select><select id="priorityFilter"><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></div><div id="complaintTable">${table(items,role==='admin'||role==='manager')}</div></div>`;
-  }
-  function usersPage(){const people=[['Alex Morgan','admin@resolvedesk.com','Administrator','Active'],['Jordan Lee','manager@resolvedesk.com','Manager','Active'],['Taylor Reed','staff@resolvedesk.com','Staff','Active'],['Demo User','user@resolvedesk.com','User','Active'],['Sadia Islam','sadia@example.com','User','Pending']];return pageHead('User Management','Manage platform accounts and role access.')+stats([['♟','5','Total accounts','violet'],['♛','1','Administrator','blue'],['▣','1','Manager','amber'],['♙','2','Staff & users','green']])+`<section class="rd-table-card"><div class="rd-toolbar"><input id="peopleSearch" placeholder="Search users..."><select id="peopleRoleFilter"><option value="">All roles</option><option>Administrator</option><option>Manager</option><option>Staff</option><option>User</option></select></div><div class="rd-table-scroll"><table class="rd-table people-table"><thead><tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th></tr></thead><tbody>${people.map(p=>`<tr><td><strong>${p[0]}</strong></td><td>${p[1]}</td><td>${p[2]}</td><td>${badge(p[3]==='Active'?'Resolved':'Pending')}</td></tr>`).join('')}</tbody></table></div></section>`;}
-  function assignmentsPage(){return pageHead('Staff Assignments','Review team capacity and complaint ownership.')+stats([['♟',staff.length,'Team members','violet'],['▤','21','Assigned complaints','blue'],['◷','14','Active tasks','amber'],['✓','7','Completed','green']])+`<section class="rd-table-card"><div class="rd-toolbar"><input id="staffSearch" type="search" placeholder="Search staff by name or department..."></div><div class="rd-table-head"><h3>Team workload</h3><span class="rd-badge violet">Demo data</span></div><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>STAFF MEMBER</th><th>DEPARTMENT</th><th>ASSIGNED</th><th>ACTIVE</th><th>COMPLETION</th></tr></thead><tbody>${staff.map(s=>`<tr><td><strong>${s.name}</strong></td><td>${s.dept}</td><td>${s.assigned}</td><td>${s.active}</td><td><b>${s.rate}%</b><div class="rd-progress"><i style="width:${s.rate}%"></i></div></td></tr>`).join('')}</tbody></table></div></section>`;}
-  function workloadPage(){return pageHead('Team Workload','Monitor active work and balance assignments.')+`<div class="rd-grid">${staff.slice(0,2).map(s=>`<section class="rd-card"><h3>${s.name}</h3><p class="rd-subtle">${s.dept}</p><h2>${s.assigned} assigned tasks</h2><div class="rd-progress" style="width:100%"><i style="width:${s.rate}%"></i></div><p class="rd-subtle">${s.rate}% completion rate · ${s.active} active</p></section>`).join('')}</div>`+assignmentsPage().replace(/^.*?(?=<section class="rd-table-card")/s,'');}
-  function reportsPage(){const all=getRows();return pageHead('Reports & Analytics','A snapshot of complaint volume and resolution performance.')+stats([['▤',all.length,'Total records','violet'],['✓',all.filter(x=>x.status==='Resolved').length,'Resolved','green'],['◷',all.filter(x=>x.status==='In Progress').length,'In progress','blue'],['●',all.filter(x=>x.status==='Pending').length,'Pending','amber']])+`<div class="rd-grid">${chartCard()}<section class="rd-card"><h3>Complaints by category</h3>${['Technical','Facilities','Service','Academic'].map((c,i)=>`<p style="font-size:11px;display:flex;justify-content:space-between"><b>${c}</b><span>${[38,27,21,14][i]}%</span></p><div class="rd-progress" style="width:100%;height:9px"><i style="width:${[38,27,21,14][i]}%"></i></div>`).join('')}</section></div>`;}
-  function settingsPage(){return pageHead('System Settings','Demo preferences for this browser workspace.')+`<section class="rd-card"><h3>Workspace preferences</h3><p class="rd-subtle">These controls are visual demo settings only; they do not configure a server.</p><label style="display:flex;gap:10px;margin:18px 0;font-size:12px"><input type="checkbox" checked> Enable in-app notifications</label><label style="display:flex;gap:10px;margin:18px 0;font-size:12px"><input type="checkbox" checked> Show dashboard summaries</label><label style="display:flex;gap:10px;margin:18px 0;font-size:12px"><input type="checkbox"> Compact table view</label></section>`;}
-  function trackPage(){return pageHead('Track a Complaint','Enter your complaint reference to check its latest status.')+`<section class="rd-card"><form id="trackForm" class="rd-toolbar"><input id="trackId" placeholder="Example: RD-1024" required><button class="rd-btn rd-btn-primary">Track complaint</button></form><div id="trackResult" class="rd-note">Your complaint status will appear here.</div></section>`;}
-  function profilePage(){return pageHead('My Profile','Manage the details shown on your ResolveDesk account.')+`<section class="rd-card"><div style="display:flex;align-items:center;gap:16px"><span class="rd-avatar">${avatarMarkup(user.name,profilePhoto)}</span><div><h3 style="margin:0 0 5px">${escapeHTML(user.name)}</h3><p class="rd-subtle">${escapeHTML(user.email)}</p><span class="rd-badge violet">${escapeHTML(user.label)}</span></div></div><button class="rd-btn rd-btn-primary" style="margin-top:20px" id="profilePageEdit">Edit profile</button></section>`;}
-  const views={overview:baseOverview,complaints:complaintPage,users:usersPage,assignments:assignmentsPage,workload:workloadPage,completed:()=>complaintPage('completed'),progress:()=>complaintPage('progress'),reports:reportsPage,settings:settingsPage,track:trackPage,profile:profilePage};
-  function render(view='overview'){
-    if(view==='new'){location.href='submit-complaint.html';return;}
-    if(!config.nav.some(n=>n[2]===view) && view!=='overview')view='overview';
-    nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));
-    root.innerHTML=(views[view]||baseOverview)(); root.dataset.view=view;
-    bindPage(view);
-    bindPhotoPreview(root);
-  }
-  function bindPage(view){
-    // Bind controls directly after every render. This avoids stale/delegated
-    // handlers when GitHub Pages replaces the dashboard section.
-    $('#trackForm')?.addEventListener('submit',e=>{e.preventDefault();const id=$('#trackId').value.trim().toUpperCase();const item=getRows().find(x=>String(x.id).toUpperCase()===id);$('#trackResult').innerHTML=item?`<b>${escapeHTML(item.title)}</b><p>${badge(item.status)} &nbsp; ${escapeHTML(item.date)}</p><span class="rd-subtle">Assigned to: ${escapeHTML(item.owner||'Not assigned')}</span>`:'No complaint found with that reference. Please check the ID.';});
-    $('#profilePageEdit')?.addEventListener('click',openProfile);
+      const renderAvatar = (url, name) => {
+        const el = $('#sideAvatar'); if (!el) return;
+        el.innerHTML = url ? `<img class="rd-avatar-image" src="${esc(url)}" alt="Profile picture">` : esc((name || 'U').charAt(0).toUpperCase());
+        const preview = $('#profilePhotoPreview'); if (preview) preview.innerHTML = url ? `<img class="rd-avatar-image" src="${esc(url)}" alt="Profile picture preview">` : esc((name || 'U').charAt(0).toUpperCase());
+      };
+      renderAvatar(profile.avatar_url, displayName);
+      const notificationModal = $('#notificationsModal');
+      const notificationList = $('#notificationsList');
+      const loadNotifications = async () => {
+        const {data,error} = await client.from('resolvedesk_notifications').select('id,title,message,created_at,is_read').order('created_at',{ascending:false}).limit(30);
+        if (error) throw error;
+        notificationList.innerHTML = (data||[]).length ? data.map(n=>`<article class="rd-notification-item ${n.is_read?'':'unread'}"><b>${esc(n.title)}</b><p>${esc(n.message)}</p><small>${new Date(n.created_at).toLocaleString()}</small></article>`).join('') : '<p class="rd-empty">You are all caught up. No notifications yet.</p>';
+        const unread=(data||[]).filter(n=>!n.is_read).length; const dot=$('.rd-icon-btn i'); if(dot)dot.style.display=unread?'block':'none';
+      };
+      const openNotifications = async () => { notificationModal?.classList.add('open'); notificationModal?.setAttribute('aria-hidden','false'); notificationList.textContent='Loading notifications…'; try{await loadNotifications();}catch(ex){notificationList.textContent=ex.message;} };
+      const closeNotifications = () => { notificationModal?.classList.remove('open'); notificationModal?.setAttribute('aria-hidden','true'); };
+      $('.rd-icon-btn')?.addEventListener('click',openNotifications);
+      $('#closeNotifications')?.addEventListener('click',closeNotifications); $('#closeNotificationsButton')?.addEventListener('click',closeNotifications);
+      notificationModal?.addEventListener('click',e=>{if(e.target===notificationModal)closeNotifications();});
+      $('#markAllRead')?.addEventListener('click',async()=>{const {error}=await client.from('resolvedesk_notifications').update({is_read:true}).eq('user_id',user.id);if(error){notificationList.textContent=error.message;return;}await loadNotifications();});
+      client.channel('resolvedesk-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'resolvedesk_notifications',filter:`user_id=eq.${user.id}`},()=>{if(notificationModal?.classList.contains('open'))loadNotifications();const dot=$('.rd-icon-btn i');if(dot)dot.style.display='block';}).subscribe();
 
-    const search = $('#tableSearch', root);
-    const status = $('#statusFilter', root);
-    const priority = $('#priorityFilter', root);
-    search?.addEventListener('input', e => { e.stopPropagation(); filterComplaintTable(); });
-    status?.addEventListener('change', e => { e.stopPropagation(); filterComplaintTable(); });
-    priority?.addEventListener('change', e => { e.stopPropagation(); filterComplaintTable(); });
-    $('#peopleSearch', root)?.addEventListener('input', e => { e.stopPropagation(); filterPeople(); });
-    $('#peopleRoleFilter', root)?.addEventListener('change', e => { e.stopPropagation(); filterPeople(); });
-    $('#staffSearch', root)?.addEventListener('input', e => {
-      e.stopPropagation();
-      const q=e.target.value.trim().toLowerCase();
-      root.querySelectorAll('.rd-table tbody tr').forEach(row => { row.hidden=!row.textContent.toLowerCase().includes(q); });
-    });
-  }
-  function filterPeople(){
-    const q=($('#peopleSearch')?.value||'').trim().toLowerCase(), r=$('#peopleRoleFilter')?.value||'';
-    document.querySelectorAll('.people-table tbody tr').forEach(row=>{const text=row.textContent.toLowerCase();const roleCell=row.children[2]?.textContent.trim()||'';row.hidden=!(text.includes(q)&&(!r||roleCell===r));});
-  }
-  function getComplaintViewRows(){
-    let items=getRows();
-    if(role==='user') items=items.filter(x=>x.submittedBy===user.name||x.submittedBy==='Demo User');
-    if(role==='staff') items=items.filter(x=>x.owner===user.name||x.owner==='Taylor Reed');
-    if(activeComplaintMode==='progress') items=items.filter(x=>x.status==='In Progress');
-    if(activeComplaintMode==='completed') items=items.filter(x=>x.status==='Resolved');
-    const q=($('#tableSearch')?.value||'').trim().toLowerCase(), st=$('#statusFilter')?.value||'', pr=$('#priorityFilter')?.value||'';
-    return items.filter(x=>{
-      const haystack=[x.id,x.title,x.category,x.submittedBy,x.owner,x.status,x.priority,x.date,x.description].map(v=>String(v||'')).join(' ').toLowerCase();
-      return (!q||haystack.includes(q))&&(!st||x.status===st)&&(!pr||x.priority===pr);
-    });
-  }
-  function filterComplaintTable(){
-    const host = $('#complaintTable', root);
-    if (!host) return;
+      const menus = {
+        admin:[['Overview','overview'],['All complaints','complaints'],['User management','users']],
+        manager:[['Overview','overview'],['Department complaints','complaints'],['Staff assignments','assignments']],
+        staff:[['Overview','overview'],['Assigned complaints','complaints']],
+        user:[['Overview','overview'],['My complaints','complaints'],['New complaint','new']]
+      };
+      nav.innerHTML = menus[role].map(([label,key]) => `<a href="#${key}" data-view="${key}"><span class="rd-nav-dot"></span>${esc(label)}</a>`).join('');
 
-    // Replace the TBODY inside the actual TABLE. The previous code appended
-    // a TBODY to the wrapper DIV, so the visible table never changed.
-    const tableEl = host.querySelector('table.rd-table');
-    if (!tableEl) return;
+      const loadComplaints = async () => {
+        let q = client.from('resolvedesk_complaints').select('id,title,category,priority,status,description,created_at,user_id,assigned_to').order('created_at',{ascending:false});
+        if (role === 'user') q = q.eq('user_id',user.id);
+        if (role === 'staff') q = q.eq('assigned_to',user.id);
+        const {data,error} = await q;
+        if (error) throw error;
+        rows = data || [];
+        return rows;
+      };
+      const date = v => v ? new Date(v).toLocaleDateString() : '—';
+      const statusClass = s => String(s||'pending').toLowerCase().replace(/\s+/g,'-');
+      const card = (label,value,caption) => `<article class="rd-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(caption)}</small></article>`;
+      const complaintTable = data => `<div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Complaint</th><th>Category</th><th>Priority</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${data.map(x=>`<tr><td><b>${esc(x.title)}</b><small class="rd-cell-sub">#${esc(String(x.id).slice(0,8))}</small></td><td>${esc(x.category)}</td><td><span class="rd-priority ${statusClass(x.priority)}">${esc(x.priority)}</span></td><td><span class="rd-status ${statusClass(x.status)}">${esc(x.status)}</span></td><td>${date(x.created_at)}</td><td><button class="rd-btn rd-btn-light rd-small" data-complaint="${esc(x.id)}" type="button">View</button>${role==='user' && x.status==='Pending' ? ` <button class="rd-btn rd-btn-light rd-small" data-edit-complaint="${esc(x.id)}" type="button">Edit</button> <button class="rd-btn rd-btn-light rd-small" data-cancel-complaint="${esc(x.id)}" type="button">Cancel</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="6" class="rd-empty">No complaint records yet.</td></tr>`}</tbody></table></div>`;
 
-    const newBody = complaintRows(
-      getComplaintViewRows(),
-      role === 'admin' || role === 'manager'
-    );
-    const oldBody = tableEl.querySelector('tbody');
-    if (oldBody) {
-      oldBody.outerHTML = newBody;
-    } else {
-      tableEl.insertAdjacentHTML('beforeend', newBody);
-    }
-  }
-  nav.addEventListener('click',e=>{const a=e.target.closest('[data-view]');if(!a)return;e.preventDefault();render(a.dataset.view);});
-  root.addEventListener('input',e=>{
-    if(e.target.matches('#tableSearch')) filterComplaintTable();
-    else if(e.target.matches('#peopleSearch')) filterPeople();
-    else if(e.target.matches('#staffSearch')) {const q=e.target.value.trim().toLowerCase();root.querySelectorAll('.rd-table tbody tr').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
-  });
-  root.addEventListener('change',e=>{
-    if(e.target.matches('#statusFilter,#priorityFilter')) filterComplaintTable();
-    else if(e.target.matches('#peopleRoleFilter')) filterPeople();
-  });
-  root.addEventListener('click', e => {
-    const viewButton = e.target.closest('button[data-action="view"]');
-    if (viewButton && root.contains(viewButton)) {
-      e.preventDefault();
-      e.stopPropagation();
-      const complaintId = viewButton.getAttribute('data-id');
-      const item = getRows().find(x => String(x.id) === String(complaintId));
-      if (item) openComplaint(item);
-      return;
-    }
+      const render = async view => {
+        root.innerHTML = '<section class="rd-card rd-loading">Loading your workspace…</section>';
+        if (view === 'new' && role === 'user') {
+          root.innerHTML = `<section class="rd-page-heading"><span class="rd-eyebrow">NEW REQUEST</span><h1>Submit a complaint</h1><p>Share the details and our team will review your concern.</p></section><section class="rd-card"><form id="dashComplaint" class="rd-form-grid"><label class="rd-span-2">Complaint title<input name="title" maxlength="120" required placeholder="Briefly describe your concern"></label><label>Category<select name="category"><option>Technical</option><option>Facilities</option><option>Academic</option><option>Service</option><option>Other</option></select></label><label>Priority<select name="priority"><option>Medium</option><option>Low</option><option>High</option></select></label><label class="rd-span-2">Description<textarea name="description" rows="5" required placeholder="Provide the details that will help us resolve this issue"></textarea></label><div class="rd-span-2 rd-form-actions"><p id="dashMsg" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" type="submit">Submit complaint →</button></div></form></section>`;
+          $('#dashComplaint').addEventListener('submit', async ev => {
+            ev.preventDefault(); const btn=ev.currentTarget.querySelector('[type="submit"]'); btn.disabled=true; btn.textContent='Submitting…';
+            try { const f=new FormData(ev.currentTarget); const {error}=await client.from('resolvedesk_complaints').insert({user_id:user.id,title:String(f.get('title')).trim(),category:String(f.get('category')),priority:String(f.get('priority')),description:String(f.get('description')).trim(),status:'Pending'}); if(error)throw error; show($('#dashMsg'),'Complaint submitted successfully.'); ev.currentTarget.reset(); }
+            catch(ex){show($('#dashMsg'),ex.message,true);} finally{btn.disabled=false;btn.textContent='Submit complaint →';}
+          });
+          return;
+        }
+        if (view === 'users' && role === 'admin') {
+          const {data,error}=await client.from('profiles').select('id,full_name,email,role').order('email',{ascending:true});
+          if(error) throw error;
+          const userRows = data || [];
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">DIRECTORY</span><h1>User management</h1><p>Manage registered accounts and assign workspace roles.</p></section><section class="rd-card"><div class="rd-section-head"><div><h2>Registered accounts</h2><p>Change a person's role using the controls in their row.</p></div><span>${userRows.length} accounts</span></div><div class="rd-list-tools"><input id="userSearch" type="search" placeholder="Search by name or email…" aria-label="Search users"></div><p id="userManageMessage" class="rd-inline-message" aria-live="polite"></p><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead><tbody id="userManagementRows">${userRows.map(p=>`<tr data-user-row="${esc(p.id)}" data-search="${esc((p.full_name||'')+' '+(p.email||'' )).toLowerCase()}"><td><input class="rd-user-name" aria-label="Name" value="${esc(p.full_name||'')}" maxlength="100" ${p.id===user.id?'disabled':''}></td><td>${esc(p.email)}</td><td><select class="rd-user-role" aria-label="User role" ${p.id===user.id?'disabled':''}>${['user','staff','manager','admin'].map(r=>`<option value="${r}" ${p.role===r?'selected':''}>${esc(labels[r])}</option>`).join('')}</select></td><td><button class="rd-btn rd-btn-primary rd-save-user" type="button" ${p.id===user.id?'disabled title="You cannot change your own account role here."':''}>Save</button></td></tr>`).join('')||'<tr><td colspan="4" class="rd-empty">No profiles found.</td></tr>'}</tbody></table></div><p class="rd-inline-message">For security, you cannot change your own account role. New public registrations always receive the User role.</p></section>`;
+          const userHost=$('#userManagementRows');
+          userHost?.addEventListener('click',async ev=>{
+            const btn=ev.target.closest('.rd-save-user'); if(!btn)return;
+            const tr=btn.closest('[data-user-row]'); const id=tr.dataset.userRow;
+            const full_name=tr.querySelector('.rd-user-name').value.trim(); const newRole=tr.querySelector('.rd-user-role').value;
+            if(!full_name){show($('#userManageMessage'),'Name cannot be empty.',true);return;}
+            btn.disabled=true;btn.textContent='Saving…';
+            try{const {error:updateError}=await client.from('profiles').update({full_name,role:newRole}).eq('id',id);if(updateError)throw updateError;show($('#userManageMessage'),'Account updated successfully.');}
+            catch(ex){show($('#userManageMessage'),ex.message,true);}
+            finally{btn.disabled=false;btn.textContent='Save';}
+          });
+          $('#userSearch')?.addEventListener('input',ev=>{const term=ev.target.value.toLowerCase();userHost.querySelectorAll('[data-user-row]').forEach(tr=>{tr.hidden=!tr.dataset.search.includes(term);});});
+          return;
+        }
+        const data = await loadComplaints();
+        if (view === 'overview') {
+          const pending=data.filter(x=>x.status==='Pending').length, progress=data.filter(x=>x.status==='In Progress').length, resolved=data.filter(x=>x.status==='Resolved').length;
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">${esc(labels[role])} WORKSPACE</span><h1>Welcome, ${esc(displayName)}</h1><p>Here is the latest activity across your complaint workspace.</p></section><section class="rd-stats">${card('Total complaints',data.length,'Records visible to your role')}${card('Pending',pending,'Waiting for review')}${card('In progress',progress,'Currently being handled')}${card('Resolved',resolved,'Successfully closed')}</section><section class="rd-card"><div class="rd-section-head"><div><h2>${role==='user'?'Your recent complaints':'Recent complaints'}</h2><p>Latest updates from your workspace</p></div><a href="#${role==='user'?'new':'complaints'}" data-view="${role==='user'?'new':'complaints'}" class="rd-btn rd-btn-primary">${role==='user'?'New complaint':'View all'} →</a></div>${complaintTable(data.slice(0,6))}</section>`;
+        } else if (view === 'assignments' && role === 'manager') {
+          const {data:staff,error:staffError}=await client.from('profiles').select('id,full_name,email').eq('role','staff').order('full_name');
+          if(staffError) throw staffError;
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORK DISTRIBUTION</span><h1>Staff assignments</h1><p>Assign incoming complaints to a staff member.</p></section><section class="rd-card">${complaintTable(data)}</section><div class="rd-card rd-assignment-list"><h2>Assign a complaint</h2><form id="assignForm" class="rd-form-grid"><label>Complaint<select name="complaint" required>${data.map(x=>`<option value="${esc(x.id)}">${esc(x.title)} — ${esc(x.status)}</option>`).join('')}</select></label><label>Staff member<select name="staff" required>${(staff||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.full_name||x.email)}</option>`).join('')}</select></label><div class="rd-span-2 rd-form-actions"><p id="assignMsg" class="rd-inline-message"></p><button class="rd-btn rd-btn-primary" type="submit" ${!data.length||!staff?.length?'disabled':''}>Save assignment</button></div></form>${!staff?.length?'<p class="rd-inline-message">No staff accounts are registered yet.</p>':''}</div>`;
+          $('#assignForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget);const {error}=await client.from('resolvedesk_complaints').update({assigned_to:f.get('staff')}).eq('id',f.get('complaint'));if(!error)client.functions.invoke('send-complaint-notification',{body:{complaint_id:f.get('complaint'),event:'assigned'}}).catch(err=>console.warn('Email/push notification delivery:',err));show($('#assignMsg'),error?error.message:'Staff assignment saved.',!!error);});
+        } else {
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">COMPLAINT RECORDS</span><h1>${role==='staff'?'Assigned complaints':role==='user'?'My complaints':'All complaints'}</h1><p>Review complaint details and current status.</p></section><section class="rd-card"><div class="rd-list-tools"><input id="complaintSearch" type="search" placeholder="Search title, category or ID…" aria-label="Search complaints"><select id="complaintStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>In Progress</option><option>Resolved</option><option>Rejected</option></select></div><div id="complaintTableHost">${complaintTable(data)}</div></section>`;
+          const applyComplaintFilters=()=>{const term=($('#complaintSearch')?.value||'').toLowerCase();const st=$('#complaintStatusFilter')?.value||'';const filtered=data.filter(x=>(!st||x.status===st)&&(!term||[x.title,x.category,x.id].some(v=>String(v||'').toLowerCase().includes(term))));$('#complaintTableHost').innerHTML=complaintTable(filtered);};
+          $('#complaintSearch')?.addEventListener('input',applyComplaintFilters);$('#complaintStatusFilter')?.addEventListener('change',applyComplaintFilters);
+        }
+      };
 
-    const viewLink = e.target.closest('[data-view]');
-    if (viewLink && root.contains(viewLink)) {
-      e.preventDefault();
-      render(viewLink.getAttribute('data-view'));
-    }
-  });
-  const modal=$('#profileModal');
-  const complaintModal=$('#complaintModal');
-  const photoLightbox=$('#photoLightbox');
-  function openPhotoLightbox(){
-    if(!profilePhoto || !photoLightbox)return;
-    const image=$('#photoLightboxImage');
-    image.src=profilePhoto;
-    image.style.objectPosition=`${photoCrop.x}% ${photoCrop.y}%`;
-    image.style.transform=`scale(${photoCrop.zoom/100})`;
-    photoLightbox.classList.add('open');
-    photoLightbox.setAttribute('aria-hidden','false');
-  }
-  function closePhotoLightbox(){
-    photoLightbox?.classList.remove('open');
-    photoLightbox?.setAttribute('aria-hidden','true');
-  }
-  function bindPhotoPreview(scope=document){
-    scope.querySelectorAll('.rd-avatar-image, #profilePhotoPreview img').forEach(img=>{
-      if(img.dataset.previewBound)return;
-      img.dataset.previewBound='true';
-      img.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openPhotoLightbox();});
-    });
-  }
-  $('#closePhotoLightbox')?.addEventListener('click',closePhotoLightbox);
-  photoLightbox?.addEventListener('click',e=>{if(e.target===photoLightbox)closePhotoLightbox();});
-  function updateCropPreview(){
-    ['X','Y','Zoom'].forEach(k=>{const el=$(`#crop${k}`);if(el){const key=k.toLowerCase();el.value=photoCrop[key];$(`#crop${k}Value`).textContent=k==='Zoom'?`${photoCrop[key]}%`:`${photoCrop[key]}%`;}});
-    const img=$('#profilePhotoPreview img');if(img)img.style.cssText=`object-fit:cover;object-position:${photoCrop.x}% ${photoCrop.y}%;transform:scale(${photoCrop.zoom/100});transform-origin:center`;
-  }
-  function openProfile(){ $('#profileName').value=user.name;$('#profileEmail').value=user.email;$('#profileRole').value=user.label;$('#profilePhotoInput').value='';$('#profilePhotoPreview').innerHTML=avatarMarkup(user.name,profilePhoto);updateCropPreview();bindPhotoPreview(modal);modal.classList.add('open');modal.setAttribute('aria-hidden','false');}
-  function closeProfile(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
-  function openComplaint(item){
-    const fields=[['Complaint ID',item.id],['Category',item.category],['Submitted',item.date],['Priority',item.priority||'Medium'],['Status',item.status],['Submitted by',item.submittedBy||'Demo User'],['Assigned staff',item.owner||'Unassigned']];
-    $('#complaintModalTitle').textContent=item.title||'Complaint details';
-    $('#complaintDetails').innerHTML=`<div class="rd-detail-description"><b>Description</b><p>${escapeHTML(item.description||'No additional description was provided for this sample complaint.')}</p></div>${fields.map(([k,v])=>`<div class="rd-detail-item"><small>${escapeHTML(k)}</small><b>${escapeHTML(v)}</b></div>`).join('')}`;
-    complaintModal.classList.add('open');complaintModal.setAttribute('aria-hidden','false');
-  }
-  function closeComplaint(){complaintModal.classList.remove('open');complaintModal.setAttribute('aria-hidden','true');}
-  $('#profilePhotoInput')?.addEventListener('change',e=>{
-    const file=e.target.files?.[0];if(!file)return;
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Please choose a JPG, PNG or WEBP image.');e.target.value='';return;}
-    if(file.size>2*1024*1024){alert('Image must be 2 MB or smaller.');e.target.value='';return;}
-    const reader=new FileReader();reader.onload=()=>{profilePhoto=String(reader.result);photoCrop={x:50,y:50,zoom:100};$('#profilePhotoPreview').innerHTML=avatarMarkup(user.name,profilePhoto);updateCropPreview();bindPhotoPreview(modal);};reader.readAsDataURL(file);
-  });
-  ['X','Y','Zoom'].forEach(k=>$('#crop'+k)?.addEventListener('input',e=>{photoCrop[k.toLowerCase()]=Number(e.target.value);updateCropPreview();}));
-  $('#resetPhotoCrop')?.addEventListener('click',()=>{photoCrop={x:50,y:50,zoom:100};updateCropPreview();});
-  $('#editProfileBtn')?.addEventListener('click',openProfile);$('#closeProfile')?.addEventListener('click',closeProfile);$('#cancelProfile')?.addEventListener('click',closeProfile);modal?.addEventListener('click',e=>{if(e.target===modal)closeProfile();});
-  $('#closeComplaint')?.addEventListener('click',closeComplaint);$('#closeComplaintButton')?.addEventListener('click',closeComplaint);complaintModal?.addEventListener('click',e=>{if(e.target===complaintModal)closeComplaint();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeProfile();closeComplaint();closePhotoLightbox();}});
-  $('#profileForm')?.addEventListener('submit',e=>{e.preventDefault();user.name=$('#profileName').value.trim();user.email=$('#profileEmail').value.trim();localStorage.setItem(photoKey,profilePhoto);save(cropKey,photoCrop);sessionStorage.setItem('rd_demo_session',JSON.stringify(user));$('#sideName').textContent=user.name;$('#sideAvatar').innerHTML=avatarMarkup(user.name,profilePhoto);modal.classList.remove('open');modal.setAttribute('aria-hidden','true');render(root.dataset.view||'overview');});
-  $('#logoutBtn')?.addEventListener('click',e=>{e.preventDefault();sessionStorage.removeItem('rd_demo_session');location.href='login.html';});
-  bindPhotoPreview(document.querySelector('.rd-sidebar'));
-  render('overview');
+      nav.addEventListener('click',e=>{const a=e.target.closest('[data-view]');if(a){e.preventDefault();nav.querySelectorAll('a').forEach(x=>x.classList.toggle('active',x===a));render(a.dataset.view).catch(err=>{root.innerHTML=`<section class="rd-card"><h2>Unable to load this section</h2><p>${esc(err.message)}</p></section>`;});}});
+      root.addEventListener('click',async e=>{const a=e.target.closest('[data-view]');if(a){e.preventDefault();render(a.dataset.view);}const edit=e.target.closest('[data-edit-complaint]');if(edit){const x=rows.find(r=>r.id===edit.dataset.editComplaint);if(x){const title=prompt('Edit complaint title:',x.title);if(title===null)return;const description=prompt('Edit complaint description:',x.description);if(description===null)return;if(!title.trim()||!description.trim())return alert('Title and description are required.');const {error}=await client.from('resolvedesk_complaints').update({title:title.trim(),description:description.trim()}).eq('id',x.id).eq('user_id',user.id);if(error)alert(error.message);else{alert('Complaint updated.');await loadComplaints();render('complaints');}}}const cancel=e.target.closest('[data-cancel-complaint]');if(cancel){const x=rows.find(r=>r.id===cancel.dataset.cancelComplaint);if(x&&confirm('Cancel this complaint?')){const {error}=await client.from('resolvedesk_complaints').update({status:'Cancelled'}).eq('id',x.id).eq('user_id',user.id);if(error)alert(error.message);else{alert('Complaint cancelled.');await loadComplaints();render('complaints');}}}const b=e.target.closest('[data-complaint]');if(b){const x=rows.find(r=>String(r.id)===b.dataset.complaint);if(x)openComplaint(x);}});
+      const modal=$('#complaintModal'), details=$('#complaintDetails');
+      async function openComplaint(x){
+        $('#complaintModalTitle').textContent=x.title;
+        details.innerHTML=`<div><small>Category</small><b>${esc(x.category)}</b></div><div><small>Priority</small><b>${esc(x.priority)}</b></div><div><small>Status</small><b>${esc(x.status)}</b></div><div><small>Submitted</small><b>${date(x.created_at)}</b></div><div class="rd-detail-wide"><small>Description</small><p>${esc(x.description)}</p></div><div class="rd-detail-wide" id="rdHistory"><small>Complaint history</small><p>Loading history…</p></div><div class="rd-detail-wide" id="rdConversation"><small>Conversation</small><p>Loading replies…</p></div>${role==='user' ? `<div class="rd-detail-wide rd-user-actions"><label>Reply to team<textarea id="rdReplyText" rows="3" maxlength="2000" placeholder="Write a message…"></textarea></label><button class="rd-btn rd-btn-primary" id="rdSendReply" type="button">Send reply</button><p id="rdReplyMessage" class="rd-inline-message"></p></div>${x.status==='Resolved' || x.status==='Rejected' ? `<div class="rd-detail-wide rd-user-actions"><button class="rd-btn rd-btn-light" id="rdReopen" type="button">Reopen complaint</button><label>Rating<select id="rdRating"><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option></select></label><label>Feedback<textarea id="rdFeedback" rows="2" maxlength="1500"></textarea></label><button class="rd-btn rd-btn-primary" id="rdSendFeedback" type="button">Submit feedback</button><p id="rdFeedbackMessage" class="rd-inline-message"></p></div>` : `<div class="rd-detail-wide rd-user-actions"><button class="rd-btn rd-btn-light" id="rdReminder" type="button">Send reminder</button><p id="rdActionMessage" class="rd-inline-message"></p></div>`}` : ''}${['admin','manager','staff'].includes(role)?`<div class="rd-detail-wide"><label class="rd-status-editor">Update status<select id="detailStatus"><option ${x.status==='Pending'?'selected':''}>Pending</option><option ${x.status==='In Progress'?'selected':''}>In Progress</option><option ${x.status==='Resolved'?'selected':''}>Resolved</option><option ${x.status==='Rejected'?'selected':''}>Rejected</option></select></label><p id="detailStatusMessage" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" id="saveComplaintStatus" type="button">Save status</button></div>`:''}`;
+        modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+        const historyHost=$('#rdHistory'), replyHost=$('#rdConversation');
+        const [hist,replies]=await Promise.all([
+          client.from('complaint_history').select('old_status,new_status,comment,action,description,created_at').eq('complaint_id',x.id).order('created_at',{ascending:false}),
+          client.from('complaint_replies').select('sender_id,message,created_at').eq('complaint_id',x.id).order('created_at',{ascending:true})
+        ]);
+        if(historyHost) historyHost.innerHTML=`<small>Complaint history</small>${hist.error?`<p>${esc(hist.error.message)}</p>`:(hist.data||[]).map(h=>`<p>${esc(h.action||'Update')}: ${esc(h.old_status||'')} → ${esc(h.new_status||'')} ${esc(h.comment||h.description||'')} <small>${date(h.created_at)}</small></p>`).join('')||'<p>No history yet.</p>'}`;
+        if(replyHost) replyHost.innerHTML=`<small>Conversation</small>${replies.error?`<p>${esc(replies.error.message)}</p>`:(replies.data||[]).map(r=>`<p><b>${r.sender_id===user.id?'You':'Support team'}:</b> ${esc(r.message)} <small>${date(r.created_at)}</small></p>`).join('')||'<p>No replies yet.</p>'}`;
+        $('#rdSendReply')?.addEventListener('click',async()=>{const message=$('#rdReplyText').value.trim();if(!message)return show($('#rdReplyMessage'),'Write a message first.',true);const {error}=await client.from('complaint_replies').insert({complaint_id:x.id,sender_id:user.id,message});if(error)return show($('#rdReplyMessage'),error.message,true);show($('#rdReplyMessage'),'Reply sent.');openComplaint(x);});
+        $('#rdReminder')?.addEventListener('click',async()=>{const {error}=await client.from('complaint_reminders').insert({complaint_id:x.id,user_id:user.id,message:'The user is requesting an update on this complaint.'});if(error)show($('#rdActionMessage'),error.message,true);else show($('#rdActionMessage'),'Reminder sent to the team.');});
+        $('#rdReopen')?.addEventListener('click',async()=>{const {error}=await client.from('resolvedesk_complaints').update({status:'Pending'}).eq('id',x.id).eq('user_id',user.id);if(error)show($('#rdFeedbackMessage'),error.message,true);else{show($('#rdFeedbackMessage'),'Complaint reopened.');x.status='Pending';await loadComplaints();}});
+        $('#rdSendFeedback')?.addEventListener('click',async()=>{const rating=Number($('#rdRating').value),feedback=$('#rdFeedback').value.trim();const {error}=await client.from('complaint_feedback').upsert({complaint_id:x.id,user_id:user.id,rating,feedback},{onConflict:'complaint_id,user_id'});if(error)show($('#rdFeedbackMessage'),error.message,true);else show($('#rdFeedbackMessage'),'Thank you for your feedback.');});
+        $('#saveComplaintStatus')?.addEventListener('click',async()=>{const btn=$('#saveComplaintStatus');btn.disabled=true;try{const status=$('#detailStatus').value;const {error}=await client.from('resolvedesk_complaints').update({status,updated_at:new Date().toISOString()}).eq('id',x.id);if(error)throw error;x.status=status;show($('#detailStatusMessage'),'Status updated successfully.');await loadComplaints();}catch(ex){show($('#detailStatusMessage'),ex.message,true);}finally{btn.disabled=false;}});
+      }
+      const closeComplaint=()=>{modal?.classList.remove('open');modal?.setAttribute('aria-hidden','true');};
+      $('#closeComplaint')?.addEventListener('click',closeComplaint); $('#closeComplaintButton')?.addEventListener('click',closeComplaint);
+      modal?.addEventListener('click',e=>{if(e.target===modal)closeComplaint();});
+
+      // Profile editing: name is stored in profiles; email changes go through Supabase Auth.
+      const profileModal=$('#profileModal'), profileForm=$('#profileForm');
+      const openProfile=()=>{
+        $('#profileName').value=profile.full_name||'';
+        $('#profileEmail').value=profile.email||user.email||'';
+        $('#profileRole').value=labels[role];
+        renderAvatar(profile.avatar_url, profile.full_name);
+        $('#profilePhoto').value='';
+        profileModal.classList.add('open');profileModal.setAttribute('aria-hidden','false');
+      };
+      const closeProfile=()=>{profileModal?.classList.remove('open');profileModal?.setAttribute('aria-hidden','true');};
+      $('#editProfileBtn')?.addEventListener('click',openProfile);
+      $('#closeProfile')?.addEventListener('click',closeProfile); $('#cancelProfile')?.addEventListener('click',closeProfile);
+      profileModal?.addEventListener('click',e=>{if(e.target===profileModal)closeProfile();});
+      profileForm?.addEventListener('submit',async e=>{
+        e.preventDefault();const btn=profileForm.querySelector('[type="submit"]');btn.disabled=true;btn.textContent='Saving…';
+        try{
+          const full_name=$('#profileName').value.trim(), email=$('#profileEmail').value.trim().toLowerCase(), newPassword=$('#profilePassword')?.value || '';
+          if(!full_name)throw new Error('Please enter your full name.');
+          if(newPassword && newPassword.length<8)throw new Error('New password must contain at least 8 characters.');
+          let avatar_url=profile.avatar_url || null;
+          const photo=$('#profilePhoto')?.files?.[0];
+          if(photo){
+            if(!['image/jpeg','image/png','image/webp'].includes(photo.type))throw new Error('Choose a JPG, PNG or WebP image.');
+            if(photo.size>3*1024*1024)throw new Error('Profile picture must be 3 MB or smaller.');
+            const ext=photo.type==='image/png'?'png':photo.type==='image/webp'?'webp':'jpg';
+            const path=`${user.id}/avatar.${ext}`;
+            const {error:uploadError}=await client.storage.from('resolvedesk-avatars').upload(path,photo,{upsert:true,contentType:photo.type,cacheControl:'3600'});
+            if(uploadError)throw uploadError;
+            const {data:publicData}=client.storage.from('resolvedesk-avatars').getPublicUrl(path); avatar_url=publicData.publicUrl+`?v=${Date.now()}`;
+          }
+          const {error:profileError}=await client.from('profiles').update({full_name,avatar_url}).eq('id',user.id);
+          if(profileError)throw profileError;
+          let notices=['Profile saved.']; profile.avatar_url=avatar_url; renderAvatar(avatar_url,full_name);
+          if(email && email!==user.email){const {error}=await client.auth.updateUser({email});if(error)throw error;notices.push('Check your new email inbox to confirm the address change.');}
+          if(newPassword){const {error}=await client.auth.updateUser({password:newPassword});if(error)throw error;notices.push('Password updated.');}
+          profile.full_name=full_name;$('#sideName').textContent=full_name;renderAvatar(profile.avatar_url,full_name);
+          $('#profilePassword').value='';show($('#profileFormMessage'),notices.join(' '));
+        }catch(ex){show($('#profileFormMessage'),ex.message,true);}
+        finally{btn.disabled=false;btn.textContent='Save changes';}
+      });
+      // Browser push subscription. Requires HTTPS, a service worker and a configured VAPID public key.
+      const pushToggle=$('#pushNotificationsToggle');
+      if(pushToggle && 'serviceWorker' in navigator && 'PushManager' in window){
+        try{const reg=await navigator.serviceWorker.register('service-worker.js');const existing=await reg.pushManager.getSubscription();pushToggle.checked=!!existing;}
+        catch(ex){console.warn('Push setup unavailable:',ex.message);pushToggle.disabled=true;}
+        pushToggle.addEventListener('change',async()=>{
+          try{
+            if(pushToggle.checked){
+              const vapid=window.RESOLVEDESK_VAPID_PUBLIC_KEY;
+              if(!vapid)throw new Error('Push notifications are not configured yet. Add the VAPID public key to supabase-config.js.');
+              const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Browser notification permission was not granted.');
+              const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
+              const {error}=await client.from('resolvedesk_push_subscriptions').upsert({user_id:user.id,subscription:sub.toJSON()},{onConflict:'user_id,endpoint'});if(error)throw error;
+              show($('#profileFormMessage'),'Browser push notifications enabled.');
+            }else{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await client.from('resolvedesk_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',sub.endpoint);await sub.unsubscribe();}show($('#profileFormMessage'),'Browser push notifications disabled.');}
+          }catch(ex){pushToggle.checked=!pushToggle.checked;show($('#profileFormMessage'),ex.message,true);}
+        });
+      } else if(pushToggle){pushToggle.disabled=true;}
+      $('#logoutBtn')?.addEventListener('click',async e=>{e.preventDefault();await client.auth.signOut();location.replace('login.html');});
+      await render('overview');
+      nav.querySelector('[data-view="overview"]')?.classList.add('active');
+    } catch(ex) { root.innerHTML=`<section class="rd-card"><h2>Unable to load workspace</h2><p>${esc(ex.message)}</p></section>`; }
+  })();
 })();
