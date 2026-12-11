@@ -80,3 +80,12 @@
 .rd-detail-wide>p{font-size:11px;line-height:1.6;color:#5e6078}
 .rd-detail-wide>p small{display:block;color:#9995aa;margin-top:3px}
 @media(max-width:560px){.rd-detail-grid{grid-template-columns:1fr}.rd-detail-wide{grid-column:1}}
+
+/* Role-based navigation groups for the four ResolveDesk workspaces. */
+.rd-nav{min-height:0;overflow-y:auto;overflow-x:hidden;align-content:start;padding:0 0 12px;scrollbar-width:thin;scrollbar-color:#7864aa transparent}
+.rd-nav-group{display:grid;gap:5px;margin:0 0 10px}
+.rd-nav-group-title{padding:7px 12px 5px;color:#a99dc9;font-size:9px;font-weight:800;letter-spacing:1.5px;line-height:1.4}
+.rd-nav a{flex-shrink:0}
+.rd-sidebar{overflow:hidden}
+@media(max-width:900px){.rd-layout{grid-template-columns:220px minmax(0,1fr)}.rd-sidebar{padding-left:10px;padding-right:10px}}
+@media(max-width:680px){.rd-layout{grid-template-columns:1fr}.rd-sidebar{position:relative;height:auto;max-height:none}.rd-nav{max-height:45vh}.rd-logout{margin-top:8px}}
