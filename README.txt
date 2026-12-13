@@ -1,32 +1,15 @@
-COMPLAINT MANAGEMENT SYSTEM — REQUESTED 6-MODULE FORMAT
+ResolveDesk Administrator Section Redesign
 
-Exactly six .c files:
-1. main.c    - Main Menu and main() only.
-2. auth.c    - Registration, Login, Forgot Password, Change Password,
-               Password Encryption/Checking, and Hidden Password input.
-3. admin.c   - All Admin functions.
-4. staff.c   - All Support Staff functions.
-5. user.c    - All User functions.
-6. manager.c - All Department Manager functions.
+Changed files:
+- dashboard.html (loads the new administrator section stylesheet)
+- assets/app.js (adds an admin-view scope attribute for section-specific styling)
+- assets/admin-sections.css (new visual design layer for Manager, Staff, Role & Permission, Settings, Notifications, Reports, Activity and Assignment pages)
 
-Supporting header files:
-- common.h      - Shared structures, constants, declarations, and prototypes.
-- common_impl.h - Shared global data, CSV read/write functions, and common
-                  helper implementations. It is included only by main.c,
-                  keeping main.c's actual C code limited to main().
+Install:
+1. Back up your current repository.
+2. Replace dashboard.html and assets/app.js with these versions.
+3. Upload assets/admin-sections.css into the assets folder.
+4. Commit to GitHub and hard-refresh the dashboard (Ctrl+Shift+R).
 
-CSV files:
-- users.csv
-- complaints.csv
-- notices.csv
-
-Compile from this folder:
-gcc main.c auth.c admin.c staff.c user.c manager.c -o CMS.exe
-
-Run on Windows:
-CMS.exe
-
-IMPORTANT:
-- Compile all six .c files together.
-- Keep the CSV and header files in this same folder.
-- Do not compile common_impl.h separately.
+This is a visual-only update. It does not change Supabase schema, RLS, authentication, or data operations.
+Existing page functionality and handlers are retained. Live Supabase testing is still required.
