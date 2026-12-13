@@ -34,9 +34,10 @@
       const {data,error} = await client.auth.signInWithPassword({email,password});
       if (error) throw error;
       const profile = await profileFor(data.user);
-      if (profile.role !== role) {
+      const actualRole = String(profile.role || '').toLowerCase().trim();
+      if (actualRole !== role) {
         await client.auth.signOut();
-        throw new Error(`This account is registered as ${labels[profile.role] || profile.role}. Select the matching role.`);
+        throw new Error(`This account is registered as ${labels[actualRole] || actualRole}. Select the matching role.`);
       }
       location.replace('dashboard.html');
     } catch (ex) {
@@ -99,7 +100,7 @@
       if (error || !data.user) { location.replace('login.html'); return; }
       user = data.user;
       profile = await profileFor(user);
-      role = profile.role;
+      role = String(profile.role || '').toLowerCase().trim();
       if (!labels[role]) throw new Error('Your account has an unsupported role. Contact an administrator.');
       let displayName = profile.full_name || profile.email || 'User';
       $('#sideName').textContent = displayName;
@@ -191,7 +192,7 @@
           root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORK DISTRIBUTION</span><h1>Staff assignments</h1><p>Assign incoming complaints to a staff member.</p></section><section class="rd-card">${complaintTable(data)}</section><div class="rd-card rd-assignment-list"><h2>Assign a complaint</h2><form id="assignForm" class="rd-form-grid"><label>Complaint<select name="complaint" required>${data.map(x=>`<option value="${esc(x.id)}">${esc(x.title)} — ${esc(x.status)}</option>`).join('')}</select></label><label>Staff member<select name="staff" required>${(staff||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.full_name||x.email)}</option>`).join('')}</select></label><div class="rd-span-2 rd-form-actions"><p id="assignMsg" class="rd-inline-message"></p><button class="rd-btn rd-btn-primary" type="submit" ${!data.length||!staff?.length?'disabled':''}>Save assignment</button></div></form>${!staff?.length?'<p class="rd-inline-message">No staff accounts are registered yet.</p>':''}</div>`;
           $('#assignForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget);const {error}=await client.from('resolvedesk_complaints').update({assigned_to:f.get('staff')}).eq('id',f.get('complaint'));if(!error)client.functions.invoke('send-complaint-notification',{body:{complaint_id:f.get('complaint'),event:'assigned'}}).catch(err=>console.warn('Email/push notification delivery:',err));show($('#assignMsg'),error?error.message:'Staff assignment saved.',!!error);});
         } else {
-          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">COMPLAINT RECORDS</span><h1>${role==='staff'?'Assigned complaints':role==='user'?'My complaints':'All complaints'}</h1><p>Review complaint details and current status.</p></section><section class="rd-card"><div class="rd-list-tools"><input id="complaintSearch" type="search" placeholder="Search title, category or ID…" aria-label="Search complaints"><select id="complaintStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>In Progress</option><option>Resolved</option><option>Rejected</option></select></div><div id="complaintTableHost">${complaintTable(data)}</div></section>`;
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">COMPLAINT RECORDS</span><h1>${role==='staff'?'Assigned complaints':role==='user'?'My complaints':'All complaints'}</h1><p>Review complaint details and current status.</p></section><section class="rd-card"><div class="rd-list-tools"><input id="complaintSearch" type="search" placeholder="Search title, category or ID…" aria-label="Search complaints"><select id="complaintStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>In Progress</option><option>Resolved</option><option>Rejected</option><option>Cancelled</option></select></div><div id="complaintTableHost">${complaintTable(data)}</div></section>`;
           const applyComplaintFilters=()=>{const term=($('#complaintSearch')?.value||'').toLowerCase();const st=$('#complaintStatusFilter')?.value||'';const filtered=data.filter(x=>(!st||x.status===st)&&(!term||[x.title,x.category,x.id].some(v=>String(v||'').toLowerCase().includes(term))));$('#complaintTableHost').innerHTML=complaintTable(filtered);};
           $('#complaintSearch')?.addEventListener('input',applyComplaintFilters);$('#complaintStatusFilter')?.addEventListener('change',applyComplaintFilters);
         }
@@ -215,7 +216,7 @@
         $('#rdReminder')?.addEventListener('click',async()=>{const {error}=await client.from('complaint_reminders').insert({complaint_id:x.id,user_id:user.id,message:'The user is requesting an update on this complaint.'});if(error)show($('#rdActionMessage'),error.message,true);else show($('#rdActionMessage'),'Reminder sent to the team.');});
         $('#rdReopen')?.addEventListener('click',async()=>{const {error}=await client.from('resolvedesk_complaints').update({status:'Pending'}).eq('id',x.id).eq('user_id',user.id);if(error)show($('#rdFeedbackMessage'),error.message,true);else{show($('#rdFeedbackMessage'),'Complaint reopened.');x.status='Pending';await loadComplaints();}});
         $('#rdSendFeedback')?.addEventListener('click',async()=>{const rating=Number($('#rdRating').value),feedback=$('#rdFeedback').value.trim();const {error}=await client.from('complaint_feedback').upsert({complaint_id:x.id,user_id:user.id,rating,feedback},{onConflict:'complaint_id,user_id'});if(error)show($('#rdFeedbackMessage'),error.message,true);else show($('#rdFeedbackMessage'),'Thank you for your feedback.');});
-        $('#saveComplaintStatus')?.addEventListener('click',async()=>{const btn=$('#saveComplaintStatus');btn.disabled=true;try{const status=$('#detailStatus').value;const {error}=await client.from('resolvedesk_complaints').update({status,updated_at:new Date().toISOString()}).eq('id',x.id);if(error)throw error;x.status=status;show($('#detailStatusMessage'),'Status updated successfully.');await loadComplaints();}catch(ex){show($('#detailStatusMessage'),ex.message,true);}finally{btn.disabled=false;}});
+        $('#saveComplaintStatus')?.addEventListener('click',async()=>{const btn=$('#saveComplaintStatus');btn.disabled=true;try{const status=$('#detailStatus').value;const {error}=await client.from('resolvedesk_complaints').update({status,updated_at:new Date().toISOString()}).eq('id',x.id);if(error)throw error;x.status=status;client.functions.invoke('send-complaint-notification',{body:{complaint_id:x.id,event:'status_updated'}}).catch(err=>console.warn('Email/push notification delivery:',err));show($('#detailStatusMessage'),'Status updated successfully.');await loadComplaints();}catch(ex){show($('#detailStatusMessage'),ex.message,true);}finally{btn.disabled=false;}});
       }
       const closeComplaint=()=>{modal?.classList.remove('open');modal?.setAttribute('aria-hidden','true');};
       $('#closeComplaint')?.addEventListener('click',closeComplaint); $('#closeComplaintButton')?.addEventListener('click',closeComplaint);
@@ -274,7 +275,7 @@
               if(!vapid)throw new Error('Push notifications are not configured yet. Add the VAPID public key to supabase-config.js.');
               const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Browser notification permission was not granted.');
               const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
-              const {error}=await client.from('resolvedesk_push_subscriptions').upsert({user_id:user.id,subscription:sub.toJSON()},{onConflict:'user_id,endpoint'});if(error)throw error;
+              const {error}=await client.from('resolvedesk_push_subscriptions').upsert({user_id:user.id,endpoint:sub.endpoint,subscription:sub.toJSON()},{onConflict:'user_id,endpoint'});if(error)throw error;
               show($('#profileFormMessage'),'Browser push notifications enabled.');
             }else{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await client.from('resolvedesk_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',sub.endpoint);await sub.unsubscribe();}show($('#profileFormMessage'),'Browser push notifications disabled.');}
           }catch(ex){pushToggle.checked=!pushToggle.checked;show($('#profileFormMessage'),ex.message,true);}
