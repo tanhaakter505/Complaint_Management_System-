@@ -131,12 +131,24 @@
       client.channel('resolvedesk-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'resolvedesk_notifications',filter:`user_id=eq.${user.id}`},()=>{if(notificationModal?.classList.contains('open'))loadNotifications();const dot=$('.rd-icon-btn i');if(dot)dot.style.display='block';}).subscribe();
 
       const menus = {
-        admin:[['Overview','overview'],['All complaints','complaints'],['User management','users']],
-        manager:[['Overview','overview'],['Department complaints','complaints'],['Staff assignments','assignments']],
-        staff:[['Overview','overview'],['Assigned complaints','complaints']],
-        user:[['Overview','overview'],['My complaints','complaints'],['New complaint','new']]
+        admin:[
+          {label:'Overview',key:'overview'},
+          {label:'User Management',key:'users'},
+          {label:'Complaint Management',key:'complaints'},
+          {label:'Manager Management',group:'manager-group',items:[['All Managers','managers'],['Add Manager','add-manager'],['Manager Activity','manager-activity']]},
+          {label:'Staff Management',group:'staff-group',items:[['All Staff','staff-list'],['Add Staff','add-staff'],['Assign Staff','assignments'],['Staff Activity','staff-activity']]},
+          {label:'Role & Permission',group:'roles-group',items:[['All Roles','roles'],['Create Role','roles'],['Manage Permissions','permissions'],['Assign Roles','users']]},
+          {label:'Settings',group:'settings-group',items:[['General Settings','general-settings'],['Profile Settings','profile-settings'],['Security Settings','security-settings']]},
+          {label:'Notifications',group:'notifications-group',items:[['All Notifications','notifications'],['Send Notification','send-notification'],['Notification History','notification-history']]},
+          {label:'Reports',key:'reports'}
+        ],
+        manager:[{label:'Overview',key:'overview'},{label:'Department complaints',key:'complaints'},{label:'Staff assignments',key:'assignments'}],
+        staff:[{label:'Overview',key:'overview'},{label:'Assigned complaints',key:'complaints'}],
+        user:[{label:'Overview',key:'overview'},{label:'My complaints',key:'complaints'},{label:'New complaint',key:'new'}]
       };
-      nav.innerHTML = menus[role].map(([label,key]) => `<a href="#${key}" data-view="${key}"><span class="rd-nav-dot"></span>${esc(label)}</a>`).join('');
+      nav.innerHTML = menus[role].map(item => item.group
+        ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}"><span class="rd-nav-dot"></span><span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${esc(label)}</a>`).join('')}</div></section>`
+        : `<a href="#${item.key}" data-view="${item.key}"><span class="rd-nav-dot"></span>${esc(item.label)}</a>`).join('');
 
       const loadComplaints = async () => {
         let q = client.from('resolvedesk_complaints').select('id,title,category,priority,status,description,created_at,user_id,assigned_to').order('created_at',{ascending:false});
@@ -157,32 +169,63 @@
         if (view === 'new' && role === 'user') {
           root.innerHTML = `<section class="rd-page-heading"><span class="rd-eyebrow">NEW REQUEST</span><h1>Submit a complaint</h1><p>Share the details and our team will review your concern.</p></section><section class="rd-card"><form id="dashComplaint" class="rd-form-grid"><label class="rd-span-2">Complaint title<input name="title" maxlength="120" required placeholder="Briefly describe your concern"></label><label>Category<select name="category"><option>Technical</option><option>Facilities</option><option>Academic</option><option>Service</option><option>Other</option></select></label><label>Priority<select name="priority"><option>Medium</option><option>Low</option><option>High</option></select></label><label class="rd-span-2">Description<textarea name="description" rows="5" required placeholder="Provide the details that will help us resolve this issue"></textarea></label><div class="rd-span-2 rd-form-actions"><p id="dashMsg" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" type="submit">Submit complaint →</button></div></form></section>`;
           $('#dashComplaint').addEventListener('submit', async ev => {
-            ev.preventDefault();
-            const form = ev.currentTarget;
-            const btn = form.querySelector('[type="submit"]');
-            btn.disabled = true;
-            btn.textContent = 'Submitting…';
-            try {
-              const f = new FormData(form);
-              const { error } = await client.from('resolvedesk_complaints').insert({
-                user_id: user.id,
-                title: String(f.get('title') || '').trim(),
-                category: String(f.get('category') || 'Other'),
-                priority: String(f.get('priority') || 'Medium'),
-                description: String(f.get('description') || '').trim(),
-                status: 'Pending'
-              });
-              if (error) throw error;
-              form.reset();
-              show($('#dashMsg'), 'Complaint submitted successfully.');
-            } catch (ex) {
-              show($('#dashMsg'), ex.message || 'Could not submit complaint.', true);
-            } finally {
-              btn.disabled = false;
-              btn.textContent = 'Submit complaint →';
-            }
+            ev.preventDefault(); const btn=ev.currentTarget.querySelector('[type="submit"]'); btn.disabled=true; btn.textContent='Submitting…';
+            try { const f=new FormData(ev.currentTarget); const {error}=await client.from('resolvedesk_complaints').insert({user_id:user.id,title:String(f.get('title')).trim(),category:String(f.get('category')),priority:String(f.get('priority')),description:String(f.get('description')).trim(),status:'Pending'}); if(error)throw error; show($('#dashMsg'),'Complaint submitted successfully.'); ev.currentTarget.reset(); }
+            catch(ex){show($('#dashMsg'),ex.message,true);} finally{btn.disabled=false;btn.textContent='Submit complaint →';}
           });
           return;
+        }
+        if (role === 'admin' && ['managers','add-manager','manager-activity','staff-list','add-staff','staff-activity','roles','permissions','general-settings','profile-settings','security-settings','notifications','send-notification','notification-history','reports'].includes(view)) {
+          const adminComplaintData = await loadComplaints();
+          const directoryView = view === 'managers' || view === 'add-manager' || view === 'manager-activity' || view === 'staff-list' || view === 'add-staff' || view === 'staff-activity';
+          if (directoryView) {
+            const targetRole = view.startsWith('manager') || view === 'managers' || view === 'add-manager' ? 'manager' : 'staff';
+            const title = targetRole === 'manager' ? 'Manager Management' : 'Staff Management';
+            const {data:people,error:peopleError}=await client.from('profiles').select('id,full_name,email,role').eq('role',targetRole).order('full_name');
+            if (peopleError) throw peopleError;
+            if (view === 'manager-activity' || view === 'staff-activity') {
+              const activityRows = adminComplaintData.filter(x => targetRole === 'manager' ? true : !!x.assigned_to);
+              root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ADMINISTRATION</span><h1>${title} Activity</h1><p>Recent complaint activity visible in the workspace.</p></section><section class="rd-stats">${card('Team members',(people||[]).length,'Active profiles')}${card('Visible complaints',activityRows.length,'Complaint records')}${card('In progress',activityRows.filter(x=>x.status==='In Progress').length,'Currently being handled')}${card('Resolved',activityRows.filter(x=>x.status==='Resolved').length,'Completed')}</section><section class="rd-card">${complaintTable(activityRows)}</section>`;
+            } else {
+              const addMode = view === 'add-manager' || view === 'add-staff';
+              root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ADMINISTRATION</span><h1>${addMode?'Add '+(targetRole==='manager'?'Manager':'Staff'): 'All '+(targetRole==='manager'?'Managers':'Staff')}</h1><p>${addMode?'Promote an existing registered account to this workspace role.':'View registered team members and their account details.'}</p></section>${addMode?`<section class="rd-card"><form id="promoteRoleForm" class="rd-form-grid"><label class="rd-span-2">Registered account<select name="account" required><option value="">Select an account</option></select></label><div class="rd-span-2 rd-form-actions"><p id="promoteRoleMessage" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" type="submit">Add ${targetRole==='manager'?'Manager':'Staff'}</button></div></form><p class="rd-inline-message">Only existing registered accounts can be promoted. New accounts must register through the normal registration page first.</p></section>`:''}<section class="rd-card"><div class="rd-section-head"><div><h2>${targetRole==='manager'?'Managers':'Staff'} directory</h2><p>${(people||[]).length} registered ${targetRole} account(s)</p></div></div><div class="rd-list-tools"><input id="teamSearch" type="search" placeholder="Search by name or email…" aria-label="Search team members"></div><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody id="teamRows">${(people||[]).map(p=>`<tr data-team-row data-search="${esc(((p.full_name||'')+' '+(p.email||'')).toLowerCase())}"><td>${esc(p.full_name||'—')}</td><td>${esc(p.email||'—')}</td><td>${esc(labels[p.role]||p.role)}</td></tr>`).join('')||`<tr><td colspan="3" class="rd-empty">No ${targetRole} accounts found.</td></tr>`}</tbody></table></div></section>`;
+              $('#teamSearch')?.addEventListener('input',ev=>{const term=ev.target.value.toLowerCase();$('#teamRows')?.querySelectorAll('[data-team-row]').forEach(tr=>tr.hidden=!tr.dataset.search.includes(term));});
+              if(addMode){
+                const {data:candidates,error:candidateError}=await client.from('profiles').select('id,full_name,email,role').eq('role','user').order('email');
+                if(candidateError) throw candidateError;
+                const select=$('#promoteRoleForm select');
+                (candidates||[]).filter(p=>p.id!==user.id).forEach(p=>{const option=document.createElement('option');option.value=p.id;option.textContent=`${p.full_name||'Unnamed'} — ${p.email} (${labels[p.role]||p.role})`;select.append(option);});
+                $('#promoteRoleForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const btn=ev.currentTarget.querySelector('[type="submit"]');btn.disabled=true;try{const id=new FormData(ev.currentTarget).get('account');if(!id)throw new Error('Select an account first.');const {error}=await client.from('profiles').update({role:targetRole}).eq('id',id);if(error)throw error;show($('#promoteRoleMessage'),`${targetRole==='manager'?'Manager':'Staff'} role assigned successfully.`);ev.currentTarget.reset();}catch(ex){show($('#promoteRoleMessage'),ex.message,true);}finally{btn.disabled=false;}});
+              }
+            }
+            return;
+          }
+          if (view === 'roles' || view === 'permissions') {
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ACCESS CONTROL</span><h1>${view==='roles'?'Roles & Permissions':'Manage Permissions'}</h1><p>Review the four built-in ResolveDesk roles and their workspace access.</p></section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Role</th><th>Workspace access</th><th>Typical permissions</th></tr></thead><tbody><tr><td><b>Administrator</b></td><td>All modules</td><td>Manage accounts, team roles, complaints, settings and reports</td></tr><tr><td><b>Manager</b></td><td>Overview, department complaints, assignments</td><td>Review complaints and assign staff</td></tr><tr><td><b>Support Staff</b></td><td>Overview, assigned complaints</td><td>Work on assigned complaints and update status</td></tr><tr><td><b>User</b></td><td>Overview, own complaints, new complaint</td><td>Submit, track and respond to own complaints</td></tr></tbody></table></div><p class="rd-inline-message">Role assignment is managed from User Management. Fine-grained custom permissions are not currently stored in a separate permissions table.</p><a class="rd-btn rd-btn-primary" href="#users" data-view="users">Open User Management →</a></section>`;
+            return;
+          }
+          if (view === 'general-settings' || view === 'profile-settings' || view === 'security-settings') {
+            const settingTitle = view==='general-settings'?'General Settings':view==='profile-settings'?'Profile Settings':'Security Settings';
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORKSPACE CONFIGURATION</span><h1>${settingTitle}</h1><p>Manage your administrator account and workspace preferences.</p></section><section class="rd-card rd-admin-settings"><article><span>ACCOUNT PROFILE</span><h2>${esc(displayName)}</h2><p>${esc(profile.email||user.email||'')}</p><button class="rd-btn rd-btn-primary" id="openAdminProfile" type="button">Edit profile</button></article><article><span>SECURITY</span><h2>Password & sign-in</h2><p>Update your password and review your account details using profile settings.</p><button class="rd-btn rd-btn-light" id="openSecurityProfile" type="button">Open security settings</button></article><article><span>WORKSPACE</span><h2>ResolveDesk</h2><p>Role-based complaint management workspace.</p><small>Application preferences are currently controlled by the project configuration.</small></article></section>`;
+            $('#openAdminProfile')?.addEventListener('click',openProfile);$('#openSecurityProfile')?.addEventListener('click',openProfile);
+            return;
+          }
+          if (view === 'notifications' || view === 'notification-history' || view === 'send-notification') {
+            if (view === 'send-notification') {
+              root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORKSPACE UPDATES</span><h1>Send Notification</h1><p>Send a message to a registered account.</p></section><section class="rd-card"><form id="adminNoticeForm" class="rd-form-grid"><label>Recipient<select name="recipient" required><option value="">Select recipient</option></select></label><label>Title<input name="title" maxlength="120" required></label><label class="rd-span-2">Message<textarea name="message" rows="4" maxlength="1000" required></textarea></label><div class="rd-span-2 rd-form-actions"><p id="adminNoticeMessage" class="rd-inline-message"></p><button class="rd-btn rd-btn-primary" type="submit">Send notification</button></div></form></section>`;
+              const {data:recipients,error:recipientError}=await client.from('profiles').select('id,full_name,email').order('email');if(recipientError)throw recipientError;
+              const select=$('#adminNoticeForm select');(recipients||[]).forEach(p=>{const option=document.createElement('option');option.value=p.id;option.textContent=`${p.full_name||'User'} — ${p.email}`;select.append(option);});
+              $('#adminNoticeForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget);const {error}=await client.from('resolvedesk_notifications').insert({user_id:f.get('recipient'),title:String(f.get('title')).trim(),message:String(f.get('message')).trim(),is_read:false});show($('#adminNoticeMessage'),error?error.message:'Notification sent.',!!error);if(!error)ev.currentTarget.reset();});
+            } else {
+              const {data:notices,error:noticeError}=await client.from('resolvedesk_notifications').select('id,user_id,title,message,created_at,is_read').order('created_at',{ascending:false}).limit(100);if(noticeError)throw noticeError;
+              root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORKSPACE UPDATES</span><h1>${view==='notifications'?'All Notifications':'Notification History'}</h1><p>Recent notification records in ResolveDesk.</p></section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Title</th><th>Message</th><th>Recipient ID</th><th>Date</th><th>Status</th></tr></thead><tbody>${(notices||[]).map(n=>`<tr><td><b>${esc(n.title)}</b></td><td>${esc(n.message)}</td><td><small>${esc(String(n.user_id).slice(0,8))}</small></td><td>${date(n.created_at)}</td><td>${n.is_read?'Read':'Unread'}</td></tr>`).join('')||'<tr><td colspan="5" class="rd-empty">No notifications found.</td></tr>'}</tbody></table></div></section>`;
+            }
+            return;
+          }
+          if (view === 'reports') {
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">INSIGHTS</span><h1>Workspace Reports</h1><p>Complaint performance summary based on records visible to the administrator.</p></section><section class="rd-stats">${card('Total complaints',adminComplaintData.length,'All visible records')}${card('Pending',adminComplaintData.filter(x=>x.status==='Pending').length,'Awaiting review')}${card('In progress',adminComplaintData.filter(x=>x.status==='In Progress').length,'Being handled')}${card('Resolved',adminComplaintData.filter(x=>x.status==='Resolved').length,'Completed')}</section><section class="rd-card"><h2>Complaint summary</h2>${complaintTable(adminComplaintData)}</section>`;
+            return;
+          }
         }
         if (view === 'users' && role === 'admin') {
           const {data,error}=await client.from('profiles').select('id,full_name,email,role').order('email',{ascending:true});
@@ -207,7 +250,7 @@
         if (view === 'overview') {
           const pending=data.filter(x=>x.status==='Pending').length, progress=data.filter(x=>x.status==='In Progress').length, resolved=data.filter(x=>x.status==='Resolved').length;
           root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">${esc(labels[role])} WORKSPACE</span><h1>Welcome, ${esc(displayName)}</h1><p>Here is the latest activity across your complaint workspace.</p></section><section class="rd-stats">${card('Total complaints',data.length,'Records visible to your role')}${card('Pending',pending,'Waiting for review')}${card('In progress',progress,'Currently being handled')}${card('Resolved',resolved,'Successfully closed')}</section><section class="rd-card"><div class="rd-section-head"><div><h2>${role==='user'?'Your recent complaints':'Recent complaints'}</h2><p>Latest updates from your workspace</p></div><a href="#${role==='user'?'new':'complaints'}" data-view="${role==='user'?'new':'complaints'}" class="rd-btn rd-btn-primary">${role==='user'?'New complaint':'View all'} →</a></div>${complaintTable(data.slice(0,6))}</section>`;
-        } else if (view === 'assignments' && role === 'manager') {
+        } else if (view === 'assignments' && ['manager','admin'].includes(role)) {
           const {data:staff,error:staffError}=await client.from('profiles').select('id,full_name,email').eq('role','staff').order('full_name');
           if(staffError) throw staffError;
           root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORK DISTRIBUTION</span><h1>Staff assignments</h1><p>Assign incoming complaints to a staff member.</p></section><section class="rd-card">${complaintTable(data)}</section><div class="rd-card rd-assignment-list"><h2>Assign a complaint</h2><form id="assignForm" class="rd-form-grid"><label>Complaint<select name="complaint" required>${data.map(x=>`<option value="${esc(x.id)}">${esc(x.title)} — ${esc(x.status)}</option>`).join('')}</select></label><label>Staff member<select name="staff" required>${(staff||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.full_name||x.email)}</option>`).join('')}</select></label><div class="rd-span-2 rd-form-actions"><p id="assignMsg" class="rd-inline-message"></p><button class="rd-btn rd-btn-primary" type="submit" ${!data.length||!staff?.length?'disabled':''}>Save assignment</button></div></form>${!staff?.length?'<p class="rd-inline-message">No staff accounts are registered yet.</p>':''}</div>`;
@@ -219,7 +262,12 @@
         }
       };
 
-      nav.addEventListener('click',e=>{const a=e.target.closest('[data-view]');if(a){e.preventDefault();nav.querySelectorAll('a').forEach(x=>x.classList.toggle('active',x===a));render(a.dataset.view).catch(err=>{root.innerHTML=`<section class="rd-card"><h2>Unable to load this section</h2><p>${esc(err.message)}</p></section>`;});}});
+      nav.addEventListener('click',e=>{
+        const toggle=e.target.closest('.rd-nav-group-toggle');
+        if(toggle){const group=toggle.closest('.rd-nav-accordion');const expanded=group.classList.toggle('is-open');toggle.setAttribute('aria-expanded',String(expanded));return;}
+        const a=e.target.closest('[data-view]');
+        if(a){e.preventDefault();nav.querySelectorAll('a[data-view]').forEach(x=>x.classList.toggle('active',x===a));const parent=a.closest('.rd-nav-accordion');if(parent){parent.classList.add('is-open');parent.querySelector('.rd-nav-group-toggle')?.setAttribute('aria-expanded','true');}render(a.dataset.view).catch(err=>{root.innerHTML=`<section class="rd-card"><h2>Unable to load this section</h2><p>${esc(err.message)}</p></section>`;});}
+      });
       root.addEventListener('click',async e=>{const a=e.target.closest('[data-view]');if(a){e.preventDefault();render(a.dataset.view);}const edit=e.target.closest('[data-edit-complaint]');if(edit){const x=rows.find(r=>r.id===edit.dataset.editComplaint);if(x){const title=prompt('Edit complaint title:',x.title);if(title===null)return;const description=prompt('Edit complaint description:',x.description);if(description===null)return;if(!title.trim()||!description.trim())return alert('Title and description are required.');const {error}=await client.from('resolvedesk_complaints').update({title:title.trim(),description:description.trim()}).eq('id',x.id).eq('user_id',user.id);if(error)alert(error.message);else{alert('Complaint updated.');await loadComplaints();render('complaints');}}}const cancel=e.target.closest('[data-cancel-complaint]');if(cancel){const x=rows.find(r=>r.id===cancel.dataset.cancelComplaint);if(x&&confirm('Cancel this complaint?')){const {error}=await client.from('resolvedesk_complaints').update({status:'Cancelled'}).eq('id',x.id).eq('user_id',user.id);if(error)alert(error.message);else{alert('Complaint cancelled.');await loadComplaints();render('complaints');}}}const b=e.target.closest('[data-complaint]');if(b){const x=rows.find(r=>String(r.id)===b.dataset.complaint);if(x)openComplaint(x);}});
       const modal=$('#complaintModal'), details=$('#complaintDetails');
       async function openComplaint(x){
