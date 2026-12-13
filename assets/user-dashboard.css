@@ -53,3 +53,75 @@
 .rd-user-profile-avatar img{width:100%;height:100%;object-fit:cover}
 .rd-user-password-card{max-width:760px}
 @media(max-width:720px){.rd-nav-section-label{display:none}.rd-nav .rd-user-nav-link{white-space:nowrap}.rd-user-breakdown{grid-template-columns:1fr}.rd-user-notice{grid-template-columns:34px minmax(0,1fr)}.rd-user-notice>.rd-badge{grid-column:2;justify-self:start}.rd-track-steps{font-size:8px;gap:4px}}
+
+
+/* ResolveDesk user sidebar — compact reference-matched layout */
+body:has(.rd-user-nav-link) .rd-layout{
+  grid-template-columns:230px minmax(0,1fr);
+}
+body:has(.rd-user-nav-link) .rd-sidebar{
+  box-sizing:border-box; height:100vh; min-height:100vh; position:sticky; top:0;
+  padding:15px 12px 10px; overflow:hidden; display:flex; flex-direction:column;
+  background:linear-gradient(165deg,#211345 0%,#19133b 58%,#271052 100%);
+}
+body:has(.rd-user-nav-link) .rd-brand{
+  flex:0 0 auto; align-items:center; gap:10px; padding:0 7px 17px; min-height:48px;
+}
+body:has(.rd-user-nav-link) .rd-brand .rd-logo-image{width:40px;height:40px;object-fit:contain;border-radius:11px}
+body:has(.rd-user-nav-link) .rd-brand b{font-size:17px;line-height:1.15;letter-spacing:-.25px}
+body:has(.rd-user-nav-link) .rd-brand small{font-size:8px;letter-spacing:.55px;margin-top:3px}
+body:has(.rd-user-nav-link) .rd-profile{
+  flex:0 0 auto; min-height:52px; margin:0 0 14px; padding:9px 10px;
+  border-radius:13px; gap:9px; background:#ffffff0c; border-color:#ffffff20;
+}
+body:has(.rd-user-nav-link) .rd-avatar{width:36px;height:36px;flex:0 0 36px}
+body:has(.rd-user-nav-link) .rd-profile-copy b{font-size:11px;line-height:1.2}
+body:has(.rd-user-nav-link) .rd-profile-copy small{font-size:9px;margin-top:2px}
+body:has(.rd-user-nav-link) .rd-nav{
+  display:flex; flex:1 1 auto; min-height:0; flex-direction:column; gap:2px;
+  overflow-y:auto; overflow-x:hidden; padding:0 1px 8px;
+  scrollbar-width:thin; scrollbar-color:#8f75c7 transparent;
+}
+body:has(.rd-user-nav-link) .rd-nav::-webkit-scrollbar{width:4px}
+body:has(.rd-user-nav-link) .rd-nav::-webkit-scrollbar-track{background:transparent}
+body:has(.rd-user-nav-link) .rd-nav::-webkit-scrollbar-thumb{background:#8f75c7;border-radius:8px}
+body:has(.rd-user-nav-link) .rd-nav-section-label{
+  flex:0 0 auto; padding:12px 8px 6px; margin:0; color:#a99dc9;
+  font-size:8px; font-weight:800; letter-spacing:1.45px; line-height:1.25;
+}
+body:has(.rd-user-nav-link) .rd-nav .rd-user-nav-link{
+  box-sizing:border-box; display:flex; align-items:center; gap:10px; flex:0 0 auto;
+  min-height:34px; padding:8px 9px; border-radius:9px; color:#e7e1f7;
+  font-size:10.5px; font-weight:700; line-height:1.25; text-decoration:none;
+  box-shadow:none; white-space:nowrap;
+}
+body:has(.rd-user-nav-link) .rd-nav .rd-user-nav-link>span:last-child{flex:1;min-width:0}
+body:has(.rd-user-nav-link) .rd-nav .rd-user-nav-icon{
+  width:19px; flex:0 0 19px; text-align:center; font-size:15px;
+  line-height:1; color:#d0c1ff;
+}
+body:has(.rd-user-nav-link) .rd-nav .rd-user-nav-link:hover,
+body:has(.rd-user-nav-link) .rd-nav .rd-user-nav-link.active{
+  background:linear-gradient(100deg,#803bea,#6332d3); color:#fff;
+  box-shadow:0 5px 13px #08031e35;
+}
+body:has(.rd-user-nav-link) .rd-nav .rd-user-nav-link.active .rd-user-nav-icon{color:#fff}
+body:has(.rd-user-nav-link) .rd-logout{
+  flex:0 0 auto; position:relative; margin:0; padding:12px 9px 7px;
+  border-top:1px solid #ffffff1c; font-size:10.5px; gap:10px;
+  background:transparent; z-index:2;
+}
+body:has(.rd-user-nav-link) .rd-sidebar-decoration{display:block;pointer-events:none;z-index:0}
+body:has(.rd-user-nav-link) .rd-nav{position:relative;z-index:1}
+@media(max-width:900px){
+  body:has(.rd-user-nav-link) .rd-layout{grid-template-columns:230px minmax(0,1fr);align-items:stretch}
+  body:has(.rd-user-nav-link) .rd-sidebar{position:sticky;top:0;height:100vh;min-height:100vh;overflow:hidden;padding:15px 12px 10px}
+  body:has(.rd-user-nav-link) .rd-nav{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+  body:has(.rd-user-nav-link) .rd-logout{position:relative;right:auto;top:auto;margin:0;display:flex;border-top:1px solid #ffffff1c}
+  body:has(.rd-user-nav-link) .rd-logout span{display:inline}
+  body:has(.rd-user-nav-link) .rd-sidebar-decoration{display:block}
+}
+@media(max-width:520px){
+  body:has(.rd-user-nav-link) .rd-layout{grid-template-columns:210px minmax(320px,1fr)}
+  body:has(.rd-user-nav-link) .rd-sidebar{padding-left:10px;padding-right:10px}
+}
