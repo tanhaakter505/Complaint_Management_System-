@@ -142,8 +142,33 @@
           {label:'Notifications',group:'notifications-group',items:[['All Notifications','notifications'],['Send Notification','send-notification'],['Notification History','notification-history']]},
           {label:'Reports',key:'reports'}
         ],
-        manager:[{label:'Overview',key:'overview'},{label:'Department complaints',key:'complaints'},{label:'Staff assignments',key:'assignments'}],
-        staff:[{label:'Overview',key:'overview'},{label:'Assigned complaints',key:'complaints'}],
+        manager:[
+          {section:'WORKSPACE'},
+          {label:'Overview',key:'overview',icon:'⌂'},
+          {label:'Department Complaints',key:'complaints',icon:'▱'},
+          {label:'Assign to Staff',key:'assignments',icon:'♙'},
+          {label:'Staff Assignments',key:'staff-assignments',icon:'♧'},
+          {label:'Complaint Progress',key:'complaint-progress',icon:'⌁'},
+          {label:'Reports & Analytics',key:'manager-reports',icon:'▥'},
+          {section:'MANAGEMENT'},
+          {label:'Department Management',key:'department-management',icon:'⚙'},
+          {label:'Staff Management',key:'manager-staff',icon:'♟'},
+          {label:'Categories',key:'categories',icon:'▤'},
+          {label:'Notifications',key:'manager-notifications',icon:'♧'}
+        ],
+        staff:[
+          {section:'WORKSPACE'},
+          {label:'Overview',key:'overview',icon:'⌂'},
+          {label:'Assigned Complaints',key:'complaints',icon:'▣'},
+          {label:'My Tasks',key:'tasks',icon:'⟳'},
+          {label:'Update Progress',key:'update-progress',icon:'⌁'},
+          {label:'Complaint History',key:'staff-history',icon:'◷'},
+          {label:'My Performance',key:'performance',icon:'▥'},
+          {section:'ACCOUNT'},
+          {label:'My Profile',key:'staff-profile',icon:'♙'},
+          {label:'Settings',group:'staff-settings-group',items:[['Profile Settings','staff-profile'],['Security Settings','staff-security']]},
+          {label:'Notifications',key:'staff-notifications',icon:'♧'}
+        ],
         user:[
           {section:'WORKSPACE'},
           {label:'Overview',key:'overview',icon:'⌂'},
@@ -164,8 +189,8 @@
       nav.innerHTML = menus[role].map(item => item.section
         ? `<div class="rd-nav-section-label">${esc(item.section)}</div>`
         : item.group
-          ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}"><span class="rd-nav-dot"></span><span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${esc(label)}</a>`).join('')}</div></section>`
-          : `<a href="#${item.key}" data-view="${item.key}" class="${role==='user'?'rd-user-nav-link':''}">${item.icon?`<span class="rd-user-nav-icon" aria-hidden="true">${item.icon}</span>`:'<span class="rd-nav-dot"></span>'}<span>${esc(item.label)}</span></a>`).join('');
+          ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}"><span class="rd-nav-group-icon">${item.icon||'●'}</span><span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${esc(label)}</a>`).join('')}</div></section>`
+          : `<a href="#${item.key}" data-view="${item.key}" class="${['user','manager','staff'].includes(role)?'rd-user-nav-link':''}">${item.icon?`<span class="rd-user-nav-icon" aria-hidden="true">${item.icon}</span>`:'<span class="rd-nav-dot"></span>'}<span>${esc(item.label)}</span></a>`).join('');
 
       const loadComplaints = async () => {
         let q = client.from('resolvedesk_complaints').select('id,title,category,priority,status,description,created_at,user_id,assigned_to').order('created_at',{ascending:false});
@@ -393,6 +418,106 @@
         }
 
         const data = await loadComplaints();
+
+        // Manager workspace pages use the existing complaint/profile/notification tables.
+        if (role === 'manager' && ['assignments','staff-assignments','complaint-progress','manager-reports','department-management','manager-staff','categories','manager-notifications'].includes(view)) {
+          if (view === 'assignments') {
+            const {data:staff,error:staffError}=await client.from('profiles').select('id,full_name,email').eq('role','staff').order('full_name');
+            if(staffError)throw staffError;
+            const unassigned=data.filter(c=>!c.assigned_to);
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORK DISTRIBUTION</span><h1>Assign to Staff</h1><p>Assign a department complaint to a staff member.</p></section><section class="rd-stats">${card('Complaints',data.length,'Visible department records')}${card('Unassigned',unassigned.length,'Waiting for an owner')}${card('Staff members',(staff||[]).length,'Available team accounts')}</section><section class="rd-card"><form id="managerAssignForm" class="rd-form-grid"><label>Complaint<select name="complaint" required>${unassigned.map(c=>`<option value="${esc(c.id)}">${esc(c.title)} — ${esc(c.status)}</option>`).join('')}</select></label><label>Staff member<select name="staff" required>${(staff||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.full_name||x.email||x.id)}</option>`).join('')}</select></label><div class="rd-span-2 rd-form-actions"><p id="managerAssignMessage" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" type="submit" ${!unassigned.length||!staff?.length?'disabled':''}>Save assignment</button></div></form></section><section class="rd-card"><h2>Current assignments</h2>${complaintTable(data.filter(c=>c.assigned_to))}</section>`;
+            $('#managerAssignForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const form=ev.currentTarget;const f=new FormData(form);const complaintId=String(f.get('complaint'));const staffId=String(f.get('staff'));const btn=form.querySelector('[type="submit"]');btn.disabled=true;try{const {error}=await client.from('resolvedesk_complaints').update({assigned_to:staffId,updated_at:new Date().toISOString()}).eq('id',complaintId);if(error)throw error;show($('#managerAssignMessage'),'Complaint assigned successfully.');await render('assignments');}catch(ex){show($('#managerAssignMessage'),ex.message,true);}finally{btn.disabled=false;}});
+            return;
+          }
+          if (view === 'staff-assignments') {
+            const {data:staff,error:staffError}=await client.from('profiles').select('id,full_name,email').eq('role','staff').order('full_name');
+            if(staffError)throw staffError;
+            const assigned=data.filter(c=>c.assigned_to);
+            const staffById=new Map((staff||[]).map(s=>[s.id,s]));
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORK DISTRIBUTION</span><h1>Staff Assignments</h1><p>Review which complaints are assigned to each staff member.</p></section><section class="rd-stats">${card('Assigned',assigned.length,'Complaints with an owner')}${card('Unassigned',data.filter(c=>!c.assigned_to).length,'Waiting for assignment')}${card('Staff members',(staff||[]).length,'Available team accounts')}</section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Complaint</th><th>Staff member</th><th>Status</th><th>Priority</th><th>Submitted</th></tr></thead><tbody>${assigned.map(c=>`<tr><td><b>${esc(c.title)}</b><small class="rd-cell-sub">#${esc(String(c.id).slice(0,8))}</small></td><td>${esc(staffById.get(c.assigned_to)?.full_name||staffById.get(c.assigned_to)?.email||'Staff account')}</td><td><span class="rd-status ${statusClass(c.status)}">${esc(c.status)}</span></td><td>${esc(c.priority)}</td><td>${date(c.created_at)}</td></tr>`).join('')||'<tr><td colspan="5" class="rd-empty">No staff assignments yet.</td></tr>'}</tbody></table></div></section>`;
+            return;
+          }
+          if (view === 'complaint-progress') {
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">TEAM OPERATIONS</span><h1>Complaint Progress</h1><p>Monitor complaint status across the department.</p></section><section class="rd-stats">${card('Pending',data.filter(x=>x.status==='Pending').length,'Awaiting action')}${card('In progress',data.filter(x=>x.status==='In Progress').length,'Being handled')}${card('Resolved',data.filter(x=>x.status==='Resolved').length,'Completed')}</section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Complaint</th><th>Current status</th><th>Assigned to</th><th>Update</th></tr></thead><tbody>${data.map(c=>`<tr data-progress-row="${esc(c.id)}"><td><b>${esc(c.title)}</b><small class="rd-cell-sub">${esc(c.category)} · ${esc(c.priority)}</small></td><td><span class="rd-status ${statusClass(c.status)}">${esc(c.status)}</span></td><td>${c.assigned_to?'Assigned':'Unassigned'}</td><td><select class="rd-progress-status" aria-label="Status for ${esc(c.title)}"><option ${c.status==='Pending'?'selected':''}>Pending</option><option ${c.status==='In Progress'?'selected':''}>In Progress</option><option ${c.status==='Resolved'?'selected':''}>Resolved</option><option ${c.status==='Rejected'?'selected':''}>Rejected</option></select><button class="rd-btn rd-btn-light rd-small" data-save-progress type="button">Save</button></td></tr>`).join('')||'<tr><td colspan="4" class="rd-empty">No complaints available.</td></tr>'}</tbody></table></div><p id="managerProgressMessage" class="rd-inline-message" aria-live="polite"></p></section>`;
+            root.querySelectorAll('[data-save-progress]').forEach(btn=>btn.addEventListener('click',async()=>{const tr=btn.closest('[data-progress-row]'),item=data.find(x=>String(x.id)===tr.dataset.progressRow),next=tr.querySelector('.rd-progress-status').value;if(!item||next===item.status)return;btn.disabled=true;try{const {error}=await client.from('resolvedesk_complaints').update({status:next,updated_at:new Date().toISOString()}).eq('id',item.id);if(error)throw error;// The database trigger in SUPABASE_SETUP.sql records this status change in complaint_history.
+show($('#managerProgressMessage'),'Complaint progress updated.');item.status=next;tr.children[1].innerHTML=`<span class="rd-status ${statusClass(next)}">${esc(next)}</span>`;}catch(ex){show($('#managerProgressMessage'),ex.message,true);}finally{btn.disabled=false;}}));
+            return;
+          }
+          if (view === 'manager-reports') {
+            const {data:staff,error:staffError}=await client.from('profiles').select('id,full_name,email').eq('role','staff');
+            if(staffError)throw staffError;
+            const assigned=data.filter(c=>c.assigned_to);
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">INSIGHTS</span><h1>Reports & Analytics</h1><p>Department complaint volume and staff workload.</p></section><section class="rd-stats">${card('Total complaints',data.length,'Visible department records')}${card('Assigned',assigned.length,'Assigned to staff')}${card('In progress',data.filter(c=>c.status==='In Progress').length,'Being handled')}${card('Resolved',data.filter(c=>c.status==='Resolved').length,'Completed')}</section><section class="rd-card"><h2>Staff workload</h2><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Staff member</th><th>Assigned</th><th>Pending</th><th>In progress</th><th>Resolved</th></tr></thead><tbody>${(staff||[]).map(s=>{const mine=assigned.filter(c=>c.assigned_to===s.id);return `<tr><td>${esc(s.full_name||s.email||'Staff')}</td><td>${mine.length}</td><td>${mine.filter(c=>c.status==='Pending').length}</td><td>${mine.filter(c=>c.status==='In Progress').length}</td><td>${mine.filter(c=>c.status==='Resolved').length}</td></tr>`;}).join('')||'<tr><td colspan="5" class="rd-empty">No staff accounts found.</td></tr>'}</tbody></table></div></section>`;
+            return;
+          }
+          if (view === 'manager-staff') {
+            const {data:staff,error}=await client.from('profiles').select('id,full_name,email').eq('role','staff').order('full_name');
+            if(error)throw error;
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MANAGEMENT</span><h1>Staff Management</h1><p>View the staff members available to your department.</p></section><section class="rd-stats">${card('Staff members',(staff||[]).length,'Registered staff accounts')}${card('Assigned complaints',data.filter(c=>c.assigned_to).length,'Currently allocated')}</section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Staff member</th><th>Email</th><th>Assigned complaints</th><th>Open tasks</th></tr></thead><tbody>${(staff||[]).map(s=>{const mine=data.filter(c=>c.assigned_to===s.id);return `<tr><td><b>${esc(s.full_name||'Staff')}</b></td><td>${esc(s.email||'—')}</td><td>${mine.length}</td><td>${mine.filter(c=>['Pending','In Progress'].includes(c.status)).length}</td></tr>`;}).join('')||'<tr><td colspan="4" class="rd-empty">No staff accounts found.</td></tr>'}</tbody></table></div></section>`;
+            return;
+          }
+          if (view === 'department-management') {
+            const cats=[...new Set(data.map(c=>c.category).filter(Boolean))];
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MANAGEMENT</span><h1>Department Management</h1><p>Department-level workload overview based on the complaint categories currently stored in ResolveDesk.</p></section><section class="rd-stats">${card('Complaint categories',cats.length,'Categories represented')}${card('Total complaints',data.length,'Visible records')}${card('Assigned',data.filter(c=>c.assigned_to).length,'Allocated to staff')}</section><section class="rd-card"><h2>Department workload by category</h2><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Category</th><th>Total</th><th>Pending</th><th>In progress</th><th>Resolved</th></tr></thead><tbody>${cats.map(cat=>{const list=data.filter(c=>c.category===cat);return `<tr><td><b>${esc(cat)}</b></td><td>${list.length}</td><td>${list.filter(c=>c.status==='Pending').length}</td><td>${list.filter(c=>c.status==='In Progress').length}</td><td>${list.filter(c=>c.status==='Resolved').length}</td></tr>`;}).join('')||'<tr><td colspan="5" class="rd-empty">No department records yet.</td></tr>'}</tbody></table></div><p class="rd-inline-message">Note: this project database does not currently include a separate departments table. This page summarizes department workload from complaint categories.</p></section>`;
+            return;
+          }
+          if (view === 'categories') {
+            const cats=[...new Set(data.map(c=>c.category).filter(Boolean))];
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MANAGEMENT</span><h1>Categories</h1><p>Review the complaint categories currently used in submitted requests.</p></section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Category</th><th>Complaint count</th><th>Open</th><th>Resolved</th></tr></thead><tbody>${cats.map(cat=>{const list=data.filter(c=>c.category===cat);return `<tr><td><b>${esc(cat)}</b></td><td>${list.length}</td><td>${list.filter(c=>['Pending','In Progress'].includes(c.status)).length}</td><td>${list.filter(c=>c.status==='Resolved').length}</td></tr>`;}).join('')||'<tr><td colspan="4" class="rd-empty">No categories in use yet.</td></tr>'}</tbody></table></div><p class="rd-inline-message">Categories are currently stored as text on complaint records; category creation/editing needs a dedicated categories table, which is not present in this project SQL.</p></section>`;
+            return;
+          }
+          if (view === 'manager-notifications') {
+            const {data:notices,error}=await client.from('resolvedesk_notifications').select('id,title,message,created_at,is_read').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+            if(error)throw error;
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORKSPACE UPDATES</span><h1>Notifications</h1><p>Messages and updates for your manager account.</p></section><section class="rd-card"><div class="rd-user-notice-list">${(notices||[]).map(n=>`<article class="rd-user-notice ${n.is_read?'':'unread'}"><span class="rd-user-notice-icon">♧</span><div><b>${esc(n.title)}</b><p>${esc(n.message)}</p><small>${date(n.created_at)}</small></div><span class="rd-badge ${n.is_read?'green':'violet'}">${n.is_read?'Read':'New'}</span></article>`).join('')||'<p class="rd-empty">No notifications yet.</p>'}</div><button class="rd-btn rd-btn-light" id="managerMarkAllRead" type="button">Mark all as read</button><p id="managerNoticeMessage" class="rd-inline-message"></p></section>`;
+            $('#managerMarkAllRead')?.addEventListener('click',async()=>{const {error}=await client.from('resolvedesk_notifications').update({is_read:true}).eq('user_id',user.id);if(error)show($('#managerNoticeMessage'),error.message,true);else render('manager-notifications');});
+            return;
+          }
+        }
+
+        if (role === 'staff' && ['tasks','update-progress','staff-history','performance','staff-profile','staff-security','staff-notifications'].includes(view)) {
+          if (view === 'tasks') {
+            const tasks=data.filter(c=>['Pending','In Progress'].includes(c.status));
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MY WORK</span><h1>My Tasks</h1><p>Open complaints assigned to you.</p></section><section class="rd-stats">${card('Open tasks',tasks.length,'Pending or in progress')}${card('Pending',tasks.filter(c=>c.status==='Pending').length,'Not started')}${card('In progress',tasks.filter(c=>c.status==='In Progress').length,'Being handled')}</section><section class="rd-card">${complaintTable(tasks)}</section>`;
+            return;
+          }
+          if (view === 'update-progress') {
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MY WORK</span><h1>Update Progress</h1><p>Update the status of complaints assigned to you.</p></section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Complaint</th><th>Current status</th><th>New status</th><th>Action</th></tr></thead><tbody>${data.map(c=>`<tr data-staff-progress="${esc(c.id)}"><td><b>${esc(c.title)}</b><small class="rd-cell-sub">${esc(c.category)} · ${esc(c.priority)}</small></td><td><span class="rd-status ${statusClass(c.status)}">${esc(c.status)}</span></td><td><select class="rd-staff-status"><option ${c.status==='Pending'?'selected':''}>Pending</option><option ${c.status==='In Progress'?'selected':''}>In Progress</option><option ${c.status==='Resolved'?'selected':''}>Resolved</option></select></td><td><button class="rd-btn rd-btn-primary rd-small" data-staff-save type="button">Save</button></td></tr>`).join('')||'<tr><td colspan="4" class="rd-empty">No assigned complaints to update.</td></tr>'}</tbody></table></div><p id="staffProgressMessage" class="rd-inline-message" aria-live="polite"></p></section>`;
+            root.querySelectorAll('[data-staff-save]').forEach(btn=>btn.addEventListener('click',async()=>{const tr=btn.closest('[data-staff-progress]'),item=data.find(c=>String(c.id)===tr.dataset.staffProgress),next=tr.querySelector('.rd-staff-status').value;if(!item||next===item.status)return;btn.disabled=true;try{const {error}=await client.from('resolvedesk_complaints').update({status:next,updated_at:new Date().toISOString()}).eq('id',item.id).eq('assigned_to',user.id);if(error)throw error;// The database trigger in SUPABASE_SETUP.sql records this status change in complaint_history.
+show($('#staffProgressMessage'),'Progress updated successfully.');item.status=next;tr.children[1].innerHTML=`<span class="rd-status ${statusClass(next)}">${esc(next)}</span>`;}catch(ex){show($('#staffProgressMessage'),ex.message,true);}finally{btn.disabled=false;}}));
+            return;
+          }
+          if (view === 'staff-history') {
+            const ids=data.map(c=>c.id);let hist=[];
+            if(ids.length){const {data:history,error}=await client.from('complaint_history').select('complaint_id,old_status,new_status,action,comment,created_at').in('complaint_id',ids).order('created_at',{ascending:false});if(error)throw error;hist=history||[];}
+            const byId=new Map(data.map(c=>[c.id,c]));
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MY WORK</span><h1>Complaint History</h1><p>Status and activity history for your assigned complaints.</p></section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Complaint</th><th>Change</th><th>Action</th><th>Comment</th><th>Date</th></tr></thead><tbody>${hist.map(h=>`<tr><td>${esc(byId.get(h.complaint_id)?.title||String(h.complaint_id).slice(0,8))}</td><td>${esc(h.old_status||'—')} → ${esc(h.new_status||'—')}</td><td>${esc(h.action||'Update')}</td><td>${esc(h.comment||'—')}</td><td>${date(h.created_at)}</td></tr>`).join('')||'<tr><td colspan="5" class="rd-empty">No complaint history has been recorded yet.</td></tr>'}</tbody></table></div></section>`;
+            return;
+          }
+          if (view === 'performance') {
+            const total=data.length, resolved=data.filter(c=>c.status==='Resolved').length, pending=data.filter(c=>c.status==='Pending').length, progress=data.filter(c=>c.status==='In Progress').length;
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">MY PERFORMANCE</span><h1>My Performance</h1><p>A summary of your assigned complaint workload.</p></section><section class="rd-stats">${card('Assigned',total,'Total complaints assigned')}${card('Pending',pending,'Waiting to start')}${card('In progress',progress,'Currently active')}${card('Resolved',resolved,'Successfully completed')}</section><section class="rd-card"><h2>Resolution rate</h2><p class="rd-performance-rate">${total?Math.round(resolved/total*100):0}%</p><p class="rd-inline-message">Calculated from complaints currently assigned to your account.</p></section>`;
+            return;
+          }
+          if (view === 'staff-profile') {
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ACCOUNT</span><h1>My Profile</h1><p>Manage your personal account information.</p></section><section class="rd-card rd-user-profile-card"><div class="rd-user-profile-avatar">${profile.avatar_url?`<img src="${esc(profile.avatar_url)}" alt="Profile picture">`:esc((profile.full_name||'S').charAt(0).toUpperCase())}</div><div><h2>${esc(profile.full_name||'Staff')}</h2><p>${esc(profile.email||user.email||'')}</p><span class="rd-badge violet">Staff</span></div><button class="rd-btn rd-btn-primary" id="staffEditProfile" type="button">Edit profile</button></section>`;
+            $('#staffEditProfile')?.addEventListener('click',openProfile);
+            return;
+          }
+          if (view === 'staff-security') {
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ACCOUNT SECURITY</span><h1>Security Settings</h1><p>Update your password to protect your account.</p></section><section class="rd-card"><form id="staffPasswordForm" class="rd-form-grid"><label>New password<input type="password" name="password" minlength="8" required></label><label>Confirm password<input type="password" name="confirm" minlength="8" required></label><div class="rd-span-2 rd-form-actions"><p id="staffPasswordMessage" class="rd-inline-message"></p><button class="rd-btn rd-btn-primary" type="submit">Update password</button></div></form></section>`;
+            $('#staffPasswordForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget),pw=String(f.get('password')),confirmPw=String(f.get('confirm'));if(pw!==confirmPw)return show($('#staffPasswordMessage'),'Passwords do not match.',true);if(pw.length<8)return show($('#staffPasswordMessage'),'Password must contain at least 8 characters.',true);const {error}=await client.auth.updateUser({password:pw});if(error)show($('#staffPasswordMessage'),error.message,true);else{ev.currentTarget.reset();show($('#staffPasswordMessage'),'Password updated successfully.');}});
+            return;
+          }
+          if (view === 'staff-notifications') {
+            const {data:notices,error}=await client.from('resolvedesk_notifications').select('id,title,message,created_at,is_read').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+            if(error)throw error;
+            root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORKSPACE UPDATES</span><h1>Notifications</h1><p>Updates for your staff account.</p></section><section class="rd-card"><div class="rd-user-notice-list">${(notices||[]).map(n=>`<article class="rd-user-notice ${n.is_read?'':'unread'}"><span class="rd-user-notice-icon">♧</span><div><b>${esc(n.title)}</b><p>${esc(n.message)}</p><small>${date(n.created_at)}</small></div><span class="rd-badge ${n.is_read?'green':'violet'}">${n.is_read?'Read':'New'}</span></article>`).join('')||'<p class="rd-empty">No notifications yet.</p>'}</div><button class="rd-btn rd-btn-light" id="staffMarkAllRead" type="button">Mark all as read</button><p id="staffNoticeMessage" class="rd-inline-message"></p></section>`;
+            $('#staffMarkAllRead')?.addEventListener('click',async()=>{const {error}=await client.from('resolvedesk_notifications').update({is_read:true}).eq('user_id',user.id);if(error)show($('#staffNoticeMessage'),error.message,true);else render('staff-notifications');});
+            return;
+          }
+        }
+
         if (view === 'overview') {
           const pending=data.filter(x=>x.status==='Pending').length, progress=data.filter(x=>x.status==='In Progress').length, resolved=data.filter(x=>x.status==='Resolved').length;
           root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">${esc(labels[role])} WORKSPACE</span><h1>Welcome, ${esc(displayName)}</h1><p>Here is the latest activity across your complaint workspace.</p></section><section class="rd-stats">${card('Total complaints',data.length,'Records visible to your role')}${card('Pending',pending,'Waiting for review')}${card('In progress',progress,'Currently being handled')}${card('Resolved',resolved,'Successfully closed')}</section><section class="rd-card"><div class="rd-section-head"><div><h2>${role==='user'?'Your recent complaints':'Recent complaints'}</h2><p>Latest updates from your workspace</p></div><a href="#${role==='user'?'new':'complaints'}" data-view="${role==='user'?'new':'complaints'}" class="rd-btn rd-btn-primary">${role==='user'?'New complaint':'View all'} →</a></div>${complaintTable(data.slice(0,6))}</section>`;

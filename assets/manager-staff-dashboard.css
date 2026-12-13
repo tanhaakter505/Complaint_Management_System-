@@ -1,0 +1,15 @@
+
+/* ResolveDesk manager and staff navigation and page refinements */
+.rd-nav-section-label{display:block;padding:13px 12px 8px;color:#a69bc7;font-size:9px;font-weight:800;letter-spacing:1.55px;line-height:1.2}
+.rd-user-nav-link .rd-user-nav-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px;font-size:17px;line-height:1;color:#c9b7ff}
+.rd-nav-group-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px;color:#c9b7ff;font-size:16px}
+.rd-nav-group-toggle{min-height:42px}
+.rd-nav-group-toggle>span:nth-child(2){font-size:12px}
+.rd-nav-submenu a{font-size:11px;line-height:1.4}
+.rd-nav a.rd-user-nav-link{min-height:40px;padding:10px 13px;font-size:12px;font-weight:650;line-height:1.25;gap:12px}
+.rd-nav a.rd-user-nav-link>span:last-child{min-width:0}
+.rd-nav a.rd-user-nav-link.active{background:linear-gradient(100deg,#7b3ce8,#6332d3);color:#fff}
+.rd-performance-rate{font:800 42px Manrope,sans-serif;color:#6934d6;margin:5px 0}
+#dashboardRoot .rd-progress-status,#dashboardRoot .rd-staff-status{min-width:125px;min-height:35px;padding:7px 9px;border:1px solid #e7e1f2;border-radius:9px;background:#fcfbff;color:#29213f}
+#dashboardRoot [data-save-progress],#dashboardRoot [data-staff-save]{margin-left:6px}
+@media(max-width:760px){.rd-nav-section-label{padding-top:11px}.rd-nav a.rd-user-nav-link{min-height:38px}}
