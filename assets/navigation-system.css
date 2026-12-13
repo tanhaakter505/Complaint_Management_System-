@@ -1,0 +1,38 @@
+/* One shared navigation icon and typography system for all four role dashboards. */
+.rd-sidebar .rd-nav,
+.rd-sidebar .rd-nav * { font-family:'DM Sans',sans-serif; }
+.rd-sidebar .rd-nav a.rd-user-nav-link,
+.rd-sidebar .rd-nav .rd-nav-group-toggle {
+  display:flex; align-items:center; gap:12px;
+  font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600;
+  line-height:1.35; letter-spacing:0;
+}
+.rd-sidebar .rd-nav a.rd-user-nav-link { min-height:42px; padding:12px 13px; flex-shrink:0; }
+.rd-sidebar .rd-nav .rd-nav-svg {
+  display:block; width:18px; height:18px; flex:0 0 18px;
+  fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.rd-sidebar .rd-nav a.rd-user-nav-link > span:last-child,
+.rd-sidebar .rd-nav .rd-nav-group-toggle > span { flex:1; min-width:0; }
+.rd-sidebar .rd-nav .rd-nav-group-toggle { min-height:42px; padding:11px 13px; }
+.rd-sidebar .rd-nav .rd-nav-chevron { flex:0 0 auto; font-family:'DM Sans',sans-serif; font-size:15px; font-weight:500; }
+.rd-sidebar .rd-nav .rd-nav-submenu { padding:4px 0 7px 30px; gap:3px; }
+.rd-sidebar .rd-nav .rd-nav-submenu a {
+  display:flex; align-items:center; gap:12px; min-height:36px;
+  padding:9px 11px; font-family:'DM Sans',sans-serif;
+  font-size:12px; font-weight:600; line-height:1.35; letter-spacing:0;
+}
+.rd-sidebar .rd-nav .rd-nav-submenu a .rd-nav-svg { width:18px; height:18px; flex:0 0 18px; }
+.rd-sidebar .rd-nav .rd-nav-section-label,
+.rd-sidebar .rd-nav .rd-nav-group-title {
+  font-family:'DM Sans',sans-serif; font-size:9px; font-weight:700;
+  line-height:1.3; letter-spacing:1.6px;
+}
+.rd-sidebar .rd-logout { font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600; }
+@media(max-width:720px) {
+  .rd-sidebar .rd-nav a.rd-user-nav-link,
+  .rd-sidebar .rd-nav .rd-nav-submenu a { font-size:12px; }
+}
+.rd-sidebar .rd-logout { display:flex; align-items:center; gap:12px; }
+.rd-sidebar .rd-logout .rd-nav-svg { width:18px; height:18px; flex:0 0 18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }

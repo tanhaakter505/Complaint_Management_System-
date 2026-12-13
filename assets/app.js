@@ -130,6 +130,47 @@
       $('#markAllRead')?.addEventListener('click',async()=>{const {error}=await client.from('resolvedesk_notifications').update({is_read:true}).eq('user_id',user.id);if(error){notificationList.textContent=error.message;return;}await loadNotifications();});
       client.channel('resolvedesk-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'resolvedesk_notifications',filter:`user_id=eq.${user.id}`},()=>{if(notificationModal?.classList.contains('open'))loadNotifications();const dot=$('.rd-icon-btn i');if(dot)dot.style.display='block';}).subscribe();
 
+      // Shared outline icon set for every role navigation item.
+      const navIconPaths = {
+        overview:'<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="5" rx="1.2"/><rect x="14" y="11" width="7" height="10" rx="1.2"/><rect x="3" y="13" width="7" height="8" rx="1.2"/>',
+        users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+        complaints:'<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+        managers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 21v-1.5A5.5 5.5 0 0 1 8 14h2a5.5 5.5 0 0 1 5.5 5.5V21M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 4.8V21"/>',
+        staff:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        roles:'<path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7z"/><path d="m9 12 2 2 4-4"/>',
+        settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" transform="translate(-1 -1) scale(1.08)"/>',
+        notifications:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+        reports:'<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>',
+        assignments:'<path d="M9 5h11M9 12h11M9 19h11"/><path d="m3 5 1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>',
+        progress:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        categories:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+        profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        add:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+        security:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+        history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+        default:'<circle cx="12" cy="12" r="9"/>'
+      };
+      const navIcon = key => `<svg class="rd-nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${navIconPaths[key] || navIconPaths.default}</svg>`;
+      const iconKeyFor = (label,key='') => {
+        const value = `${label} ${key}`.toLowerCase();
+        if (/overview|dashboard/.test(value)) return 'overview';
+        if (/complaint/.test(value)) return 'complaints';
+        if (/manager/.test(value)) return 'managers';
+        if (/staff|assign/.test(value)) return /assign/.test(value) ? 'assignments' : 'staff';
+        if (/role|permission/.test(value)) return 'roles';
+        if (/setting/.test(value)) return 'settings';
+        if (/notification/.test(value)) return 'notifications';
+        if (/report|analytic|performance|statistic/.test(value)) return 'reports';
+        if (/progress|track|task/.test(value)) return 'progress';
+        if (/categor/.test(value)) return 'categories';
+        if (/profile|account/.test(value)) return 'profile';
+        if (/password|security/.test(value)) return 'security';
+        if (/history|activity/.test(value)) return 'history';
+        if (/add|new|create|send/.test(value)) return 'add';
+        if (/user/.test(value)) return 'users';
+        return 'default';
+      };
+
       const menus = {
         admin:[
           {label:'Overview',key:'overview'},
@@ -189,8 +230,8 @@
       nav.innerHTML = menus[role].map(item => item.section
         ? `<div class="rd-nav-section-label">${esc(item.section)}</div>`
         : item.group
-          ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}"><span class="rd-nav-group-icon">${item.icon||'●'}</span><span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${esc(label)}</a>`).join('')}</div></section>`
-          : `<a href="#${item.key}" data-view="${item.key}" class="${['user','manager','staff'].includes(role)?'rd-user-nav-link':''}">${item.icon?`<span class="rd-user-nav-icon" aria-hidden="true">${item.icon}</span>`:'<span class="rd-nav-dot"></span>'}<span>${esc(item.label)}</span></a>`).join('');
+          ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}">${navIcon(iconKeyFor(item.label))}<span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${navIcon(iconKeyFor(label,key))}<span>${esc(label)}</span></a>`).join('')}</div></section>`
+          : `<a href="#${item.key}" data-view="${item.key}" class="rd-user-nav-link">${navIcon(iconKeyFor(item.label,item.key))}<span>${esc(item.label)}</span></a>`).join('');
 
       const loadComplaints = async () => {
         let q = client.from('resolvedesk_complaints').select('id,title,category,priority,status,description,created_at,user_id,assigned_to').order('created_at',{ascending:false});
