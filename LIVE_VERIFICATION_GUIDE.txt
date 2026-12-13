@@ -1,0 +1,33 @@
+RESOLVEDESK — SUPABASE LIVE VERIFICATION
+
+WHAT WAS ADDED
+1. SUPABASE_LIVE_TEST.html
+   Browser-based checks for:
+   - Supabase Auth endpoint connectivity
+   - Existing account sign-in
+   - Reading the signed-in user's own profiles row (profiles RLS)
+   - New account registration and automatic profiles-row creation
+
+2. SUPABASE_DIAGNOSTICS.sql
+   Read-only SQL checks for:
+   - Required tables and RLS enabled state
+   - RLS policies
+   - Auth-to-profiles trigger
+   - Auth users missing profiles
+   - Invalid roles and role totals
+
+HOW TO RUN
+A. Deploy the complete project to your normal HTTPS GitHub Pages site, or run it through a local web server.
+B. Open SUPABASE_LIVE_TEST.html on that same deployed site.
+C. Click Test Supabase connection.
+D. Enter an existing registered account and click Test login and profile access.
+E. To test registration, use a new email address you control and click Test live registration. This creates a real account in your Supabase project. If email confirmation is enabled, confirm the email and then test login in section 2.
+F. In Supabase Dashboard > SQL Editor, run SUPABASE_DIAGNOSTICS.sql and inspect the returned rows.
+
+SECURITY
+- The browser uses only the project's public publishable/anon key.
+- Never put a service_role key or secret key in HTML/JavaScript.
+- Do not send passwords, private keys, or service-role keys in screenshots or chat.
+
+IMPORTANT LIMITATION OF THIS AUDIT
+Static checks were run on the delivered files. The live Supabase endpoint could not be reached from the audit runtime because external DNS/network access was unavailable. Therefore live authentication, actual database RLS behavior, and live registration are NOT marked passed here. Run the browser and SQL checks above from your own deployed site/Supabase dashboard to obtain real live results.

@@ -8,8 +8,8 @@ Responsive complaint-management website using HTML, CSS, vanilla JavaScript, and
 2. In **Project Settings → API**, copy the Project URL and publishable (or legacy anon) key.
 3. Edit `supabase-config.js` and set `RESOLVEDESK_SUPABASE_URL` and `RESOLVEDESK_SUPABASE_ANON_KEY`.
 4. Run `SUPABASE_SETUP.sql` in the Supabase SQL Editor.
-5. Confirm every existing Auth user has a matching `public.profiles` row with the same UUID. Public signups are added automatically by the trigger.
-6. Deploy the folder contents to the root of your GitHub Pages repository, or serve locally using a static web server.
+5. The setup SQL creates missing profiles for existing Auth users and automatically creates profiles for future public signups. Confirm the existing roles in `public.profiles` are correct.
+6. Deploy the folder contents to the root of your GitHub Pages repository, or serve locally using a static web server (for example, VS Code Live Server or `python -m http.server`). Do not open the HTML files directly with `file://`.
 7. In Supabase Authentication settings, add your deployed GitHub Pages URL to the allowed Site URL / Redirect URLs.
 
 ## Roles
@@ -35,6 +35,7 @@ Run the complete `SUPABASE_SETUP.sql` in Supabase SQL Editor. It adds:
 - `avatar_url` on `profiles`.
 - `resolvedesk_notifications` with row-level security and automatic notifications for new complaints, status changes and assignments.
 - `resolvedesk_push_subscriptions` for browser push endpoints.
+- `complaint_history`, `complaint_replies`, `complaint_reminders` and `complaint_feedback`, which are queried by the complaint detail interface.
 
 ### 2) Profile picture
 Open Dashboard → click your profile in the sidebar → choose a JPG/PNG/WebP picture → Save changes. The file is stored in Supabase Storage. Do not make the bucket private unless you also change the app to create signed URLs.
@@ -62,3 +63,13 @@ The Edge Function is invoked after complaint status changes and staff assignment
 
 ### Security notes
 Never expose the Supabase service-role key, Resend API key or VAPID private key in `supabase-config.js`, GitHub Pages files, or the browser. The publishable/anon key is the only Supabase key that belongs in the static frontend.
+
+
+## Recheck notes
+
+- The public login and dashboard load the application bundle from `assets/app.js`.
+- The login form uses email/password Supabase Auth and checks the matching `profiles.role`.
+- The optional “Forgot password?” link on the login page currently displays an administrator-contact message; password reset is not implemented in this build.
+- The Contact page form currently shows a local confirmation only; it does not save messages to Supabase.
+- Email and browser push notifications need the Edge Function and provider/VAPID secrets described above.
+- The separate legacy C console program is retained for the assignment. Its fixed admin password and custom non-cryptographic hash are not suitable for production security.

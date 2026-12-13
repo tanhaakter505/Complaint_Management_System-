@@ -2,6 +2,31 @@
 -- New signups receive a profile automatically with the safe default role "user".
 -- Existing Admin/Manager/Staff roles are preserved.
 
+-- The web application requires a profiles table linked to Supabase Auth.
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text,
+  email text,
+  role text not null default 'user'
+);
+alter table public.profiles add column if not exists full_name text;
+alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists role text not null default 'user';
+
+-- Normalize common role labels used by older versions of the project.
+update public.profiles set role = case lower(trim(role))
+  when 'administrator' then 'admin'
+  when 'department manager' then 'manager'
+  when 'support staff' then 'staff'
+  when 'user' then 'user'
+  when 'admin' then 'admin'
+  when 'manager' then 'manager'
+  when 'staff' then 'staff'
+  else lower(trim(role)) end
+where role is not null;
+
+grant select on public.profiles to authenticated;
+
 create or replace function public.handle_new_resolvedesk_user()
 returns trigger
 language plpgsql
@@ -28,6 +53,14 @@ create trigger on_auth_user_created_resolvedesk
 after insert on auth.users
 for each row execute procedure public.handle_new_resolvedesk_user();
 
+-- Backfill profiles for Auth accounts created before the trigger was installed.
+-- Existing role assignments are preserved.
+insert into public.profiles (id, full_name, email, role)
+select u.id, coalesce(nullif(u.raw_user_meta_data->>'full_name',''), split_part(u.email,'@',1)), u.email, 'user'
+from auth.users u
+where u.email is not null
+on conflict (id) do nothing;
+
 -- Let a signed-in person read only their own profile for role-based login.
 alter table public.profiles enable row level security;
 drop policy if exists "Users can read own ResolveDesk profile" on public.profiles;
@@ -45,10 +78,45 @@ create table if not exists public.resolvedesk_complaints (
   category text not null default 'Other',
   priority text not null default 'Medium' check (priority in ('Low','Medium','High')),
   description text not null,
-  status text not null default 'Pending' check (status in ('Pending','In Progress','Resolved','Rejected')),
+  status text not null default 'Pending' check (status in ('Pending','In Progress','Resolved','Rejected','Cancelled')),
   assigned_to uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+-- Keep the status values aligned with the dashboard (including user cancellation).
+alter table public.resolvedesk_complaints drop constraint if exists resolvedesk_complaints_status_check;
+alter table public.resolvedesk_complaints add constraint resolvedesk_complaints_status_check
+  check (status in ('Pending','In Progress','Resolved','Rejected','Cancelled'));
+
+-- Supporting tables used by complaint details, conversations, reminders and feedback.
+create table if not exists public.complaint_history (
+  id uuid primary key default gen_random_uuid(),
+  complaint_id uuid not null references public.resolvedesk_complaints(id) on delete cascade,
+  actor_id uuid references auth.users(id) on delete set null,
+  old_status text, new_status text, action text not null default 'Update',
+  comment text, description text, created_at timestamptz not null default now()
+);
+create table if not exists public.complaint_replies (
+  id uuid primary key default gen_random_uuid(),
+  complaint_id uuid not null references public.resolvedesk_complaints(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  message text not null check (length(trim(message)) > 0),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.complaint_reminders (
+  id uuid primary key default gen_random_uuid(),
+  complaint_id uuid not null references public.resolvedesk_complaints(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  message text not null, created_at timestamptz not null default now()
+);
+create table if not exists public.complaint_feedback (
+  id uuid primary key default gen_random_uuid(),
+  complaint_id uuid not null references public.resolvedesk_complaints(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  rating integer not null check (rating between 1 and 5),
+  feedback text default '', created_at timestamptz not null default now(),
+  unique (complaint_id,user_id)
 );
 
 alter table public.resolvedesk_complaints enable row level security;
@@ -75,6 +143,93 @@ with check (
   assigned_to = auth.uid()
   or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('admin','manager'))
 );
+
+-- Complaint owners can edit/cancel their own requests. A trigger below limits the fields.
+drop policy if exists "Owners can update own complaints" on public.resolvedesk_complaints;
+create policy "Owners can update own complaints" on public.resolvedesk_complaints
+for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Restrict owner edits to pending requests and prevent changing ownership/assignment.
+create or replace function public.resolvedesk_guard_owner_complaint_update()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if auth.uid() = old.user_id and not exists (
+    select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','manager')
+  ) then
+    if new.user_id is distinct from old.user_id or new.assigned_to is distinct from old.assigned_to
+       or new.category is distinct from old.category or new.priority is distinct from old.priority then
+      raise exception 'You may only edit your own complaint details.';
+    end if;
+    if old.status <> 'Pending' and (new.title is distinct from old.title or new.description is distinct from old.description) then
+      raise exception 'Only pending complaints can be edited.';
+    end if;
+    if old.status = 'Pending' and new.status not in ('Pending','Cancelled') then
+      raise exception 'You cannot set this complaint status.';
+    end if;
+    if old.status in ('Resolved','Rejected') and new.status not in (old.status,'Pending') then
+      raise exception 'You can only reopen a resolved or rejected complaint.';
+    end if;
+    if old.status not in ('Pending','Resolved','Rejected') and new.status is distinct from old.status then
+      raise exception 'You cannot change this complaint status.';
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists resolvedesk_guard_owner_complaint_update_trigger on public.resolvedesk_complaints;
+create trigger resolvedesk_guard_owner_complaint_update_trigger before update on public.resolvedesk_complaints
+for each row execute procedure public.resolvedesk_guard_owner_complaint_update();
+
+-- Access to history and conversation is inherited from the related complaint.
+alter table public.complaint_history enable row level security;
+drop policy if exists "Complaint participants read history" on public.complaint_history;
+create policy "Complaint participants read history" on public.complaint_history for select to authenticated
+using (exists (select 1 from public.resolvedesk_complaints c where c.id=complaint_id and
+  (c.user_id=auth.uid() or c.assigned_to=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','manager')))));
+alter table public.complaint_replies enable row level security;
+drop policy if exists "Complaint participants read replies" on public.complaint_replies;
+create policy "Complaint participants read replies" on public.complaint_replies for select to authenticated
+using (exists (select 1 from public.resolvedesk_complaints c where c.id=complaint_id and
+  (c.user_id=auth.uid() or c.assigned_to=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','manager')))));
+drop policy if exists "Complaint participants send replies" on public.complaint_replies;
+create policy "Complaint participants send replies" on public.complaint_replies for insert to authenticated
+with check (sender_id=auth.uid() and exists (select 1 from public.resolvedesk_complaints c where c.id=complaint_id and
+  (c.user_id=auth.uid() or c.assigned_to=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','manager')))));
+alter table public.complaint_reminders enable row level security;
+drop policy if exists "Owners create complaint reminders" on public.complaint_reminders;
+create policy "Owners create complaint reminders" on public.complaint_reminders for insert to authenticated
+with check (user_id=auth.uid() and exists(select 1 from public.resolvedesk_complaints c where c.id=complaint_id and c.user_id=auth.uid()));
+alter table public.complaint_feedback enable row level security;
+drop policy if exists "Owners read complaint feedback" on public.complaint_feedback;
+create policy "Owners read complaint feedback" on public.complaint_feedback for select to authenticated
+using (user_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','manager')));
+drop policy if exists "Owners submit complaint feedback" on public.complaint_feedback;
+create policy "Owners submit complaint feedback" on public.complaint_feedback for insert to authenticated
+with check (user_id=auth.uid() and exists(select 1 from public.resolvedesk_complaints c where c.id=complaint_id and c.user_id=auth.uid()));
+drop policy if exists "Owners update complaint feedback" on public.complaint_feedback;
+create policy "Owners update complaint feedback" on public.complaint_feedback for update to authenticated
+using (user_id=auth.uid()) with check (user_id=auth.uid() and exists(select 1 from public.resolvedesk_complaints c where c.id=complaint_id and c.user_id=auth.uid()));
+
+-- Automatically record complaint submission, status changes and assignments.
+create or replace function public.resolvedesk_write_complaint_history()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if tg_op='INSERT' then
+    insert into public.complaint_history(complaint_id,actor_id,new_status,action,description)
+    values(new.id,auth.uid(),new.status,'Submitted','Complaint submitted');
+  elsif new.status is distinct from old.status or new.assigned_to is distinct from old.assigned_to then
+    insert into public.complaint_history(complaint_id,actor_id,old_status,new_status,action,description)
+    values(new.id,auth.uid(),old.status,new.status,case when new.assigned_to is distinct from old.assigned_to then 'Assignment updated' else 'Status updated' end,
+      case when new.assigned_to is distinct from old.assigned_to then 'Complaint assignment changed' else 'Complaint status changed' end);
+  end if;
+  return new;
+end; $$;
+drop trigger if exists resolvedesk_complaint_history_trigger on public.resolvedesk_complaints;
+create trigger resolvedesk_complaint_history_trigger after insert or update on public.resolvedesk_complaints
+for each row execute procedure public.resolvedesk_write_complaint_history();
+
+grant select on public.complaint_history, public.complaint_replies, public.complaint_feedback to authenticated;
+grant insert on public.complaint_replies, public.complaint_reminders, public.complaint_feedback to authenticated;
+grant update on public.complaint_feedback to authenticated;
 
 -- Admins can view all account profiles in the admin user directory.
 create or replace function public.resolvedesk_is_admin()
@@ -158,6 +313,8 @@ using (public.resolvedesk_is_manager() and role = 'staff');
 revoke update on public.profiles from authenticated;
 grant update (full_name) on public.profiles to authenticated;
 
+grant select, insert, update on public.resolvedesk_complaints to authenticated;
+
 -- Ask PostgREST to refresh its schema cache after applying this script.
 notify pgrst, 'reload schema';
 
@@ -212,6 +369,18 @@ drop policy if exists "Users read own ResolveDesk notifications" on public.resol
 create policy "Users read own ResolveDesk notifications" on public.resolvedesk_notifications for select to authenticated using (user_id=auth.uid());
 drop policy if exists "Users update own ResolveDesk notifications" on public.resolvedesk_notifications;
 create policy "Users update own ResolveDesk notifications" on public.resolvedesk_notifications for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+
+-- Notify the responsible team when a user requests a reminder.
+create or replace function public.resolvedesk_notify_reminder()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  insert into public.resolvedesk_notifications(user_id,title,message,complaint_id)
+  select p.id,'Complaint reminder',new.message,new.complaint_id from public.profiles p where p.role in ('admin','manager');
+  return new;
+end; $$;
+drop trigger if exists resolvedesk_reminder_notification_trigger on public.complaint_reminders;
+create trigger resolvedesk_reminder_notification_trigger after insert on public.complaint_reminders
+for each row execute procedure public.resolvedesk_notify_reminder();
 
 -- Browser push subscriptions are stored per account and endpoint.
 create table if not exists public.resolvedesk_push_subscriptions (

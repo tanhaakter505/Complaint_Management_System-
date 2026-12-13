@@ -39,7 +39,7 @@ body.login-page{min-height:100vh;margin:0;overflow-x:hidden;background:radial-gr
   <div class="login-heading"><h1 id="loginTitle">Login</h1><p>Access your account to manage complaints</p></div>
   <form class="login-form" id="roleLoginForm">
     <label>Account role<select id="role" required><option value="user">User</option><option value="admin">Administrator</option><option value="manager">Department Manager</option><option value="staff">Support Staff</option></select></label>
-    <label>Email or username<div class="login-input-wrap"><span class="input-icon" aria-hidden="true">✉</span><input id="email" type="email" required placeholder="Email address" autocomplete="username"></div></label>
+    <label>Email address<div class="login-input-wrap"><span class="input-icon" aria-hidden="true">✉</span><input id="email" name="email" type="email" required placeholder="Email address" autocomplete="username"></div></label>
     <label>Password<div class="login-input-wrap"><span class="input-icon" aria-hidden="true">♙</span><input id="password" type="password" required placeholder="Enter your password" autocomplete="current-password"><button class="password-toggle" id="togglePassword" type="button" aria-label="Show password">◉</button></div></label>
     <div class="login-options"><label class="remember-label"><input id="rememberMe" type="checkbox"> Remember me</label><a class="forgot-link" href="#forgot-password">Forgot password?</a></div>
     <div class="login-error" id="loginError" role="alert"></div>
@@ -55,6 +55,6 @@ document.querySelector('.forgot-link').addEventListener('click',function(event){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js?v=20261210-2"></script>
-<script src="app.js?v=20261210-2"></script>
+<script src="assets/app.js?v=20261213-3"></script>
 </body>
 </html>
