@@ -157,9 +157,30 @@
         if (view === 'new' && role === 'user') {
           root.innerHTML = `<section class="rd-page-heading"><span class="rd-eyebrow">NEW REQUEST</span><h1>Submit a complaint</h1><p>Share the details and our team will review your concern.</p></section><section class="rd-card"><form id="dashComplaint" class="rd-form-grid"><label class="rd-span-2">Complaint title<input name="title" maxlength="120" required placeholder="Briefly describe your concern"></label><label>Category<select name="category"><option>Technical</option><option>Facilities</option><option>Academic</option><option>Service</option><option>Other</option></select></label><label>Priority<select name="priority"><option>Medium</option><option>Low</option><option>High</option></select></label><label class="rd-span-2">Description<textarea name="description" rows="5" required placeholder="Provide the details that will help us resolve this issue"></textarea></label><div class="rd-span-2 rd-form-actions"><p id="dashMsg" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" type="submit">Submit complaint →</button></div></form></section>`;
           $('#dashComplaint').addEventListener('submit', async ev => {
-            ev.preventDefault(); const btn=ev.currentTarget.querySelector('[type="submit"]'); btn.disabled=true; btn.textContent='Submitting…';
-            try { const f=new FormData(ev.currentTarget); const {error}=await client.from('resolvedesk_complaints').insert({user_id:user.id,title:String(f.get('title')).trim(),category:String(f.get('category')),priority:String(f.get('priority')),description:String(f.get('description')).trim(),status:'Pending'}); if(error)throw error; show($('#dashMsg'),'Complaint submitted successfully.'); ev.currentTarget.reset(); }
-            catch(ex){show($('#dashMsg'),ex.message,true);} finally{btn.disabled=false;btn.textContent='Submit complaint →';}
+            ev.preventDefault();
+            const form = ev.currentTarget;
+            const btn = form.querySelector('[type="submit"]');
+            btn.disabled = true;
+            btn.textContent = 'Submitting…';
+            try {
+              const f = new FormData(form);
+              const { error } = await client.from('resolvedesk_complaints').insert({
+                user_id: user.id,
+                title: String(f.get('title') || '').trim(),
+                category: String(f.get('category') || 'Other'),
+                priority: String(f.get('priority') || 'Medium'),
+                description: String(f.get('description') || '').trim(),
+                status: 'Pending'
+              });
+              if (error) throw error;
+              form.reset();
+              show($('#dashMsg'), 'Complaint submitted successfully.');
+            } catch (ex) {
+              show($('#dashMsg'), ex.message || 'Could not submit complaint.', true);
+            } finally {
+              btn.disabled = false;
+              btn.textContent = 'Submit complaint →';
+            }
           });
           return;
         }
