@@ -144,11 +144,28 @@
         ],
         manager:[{label:'Overview',key:'overview'},{label:'Department complaints',key:'complaints'},{label:'Staff assignments',key:'assignments'}],
         staff:[{label:'Overview',key:'overview'},{label:'Assigned complaints',key:'complaints'}],
-        user:[{label:'Overview',key:'overview'},{label:'My complaints',key:'complaints'},{label:'New complaint',key:'new'}]
+        user:[
+          {section:'WORKSPACE'},
+          {label:'Overview',key:'overview',icon:'⌂'},
+          {label:'My Complaints',key:'complaints',icon:'▣'},
+          {label:'New Complaint',key:'new',icon:'⊕'},
+          {label:'Track Complaint',key:'track',icon:'⌕'},
+          {label:'My Statistics',key:'statistics',icon:'▥'},
+          {label:'Notifications',key:'user-notifications',icon:'♧'},
+          {section:'MY COMPLAINT SERVICES'},
+          {label:'Conversation',key:'conversation',icon:'▤'},
+          {label:'Complaint History',key:'history',icon:'◷'},
+          {label:'My Feedback',key:'feedback',icon:'☆'},
+          {section:'ACCOUNT'},
+          {label:'My Profile',key:'my-profile',icon:'♙'},
+          {label:'Change Password',key:'change-password',icon:'♙'}
+        ]
       };
-      nav.innerHTML = menus[role].map(item => item.group
-        ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}"><span class="rd-nav-dot"></span><span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${esc(label)}</a>`).join('')}</div></section>`
-        : `<a href="#${item.key}" data-view="${item.key}"><span class="rd-nav-dot"></span>${esc(item.label)}</a>`).join('');
+      nav.innerHTML = menus[role].map(item => item.section
+        ? `<div class="rd-nav-section-label">${esc(item.section)}</div>`
+        : item.group
+          ? `<section class="rd-nav-group rd-nav-accordion"><button class="rd-nav-group-toggle" type="button" aria-expanded="false" aria-controls="${item.group}"><span class="rd-nav-dot"></span><span>${esc(item.label)}</span><b class="rd-nav-chevron">⌄</b></button><div class="rd-nav-submenu" id="${item.group}">${item.items.map(([label,key])=>`<a href="#${key}" data-view="${key}">${esc(label)}</a>`).join('')}</div></section>`
+          : `<a href="#${item.key}" data-view="${item.key}" class="${role==='user'?'rd-user-nav-link':''}">${item.icon?`<span class="rd-user-nav-icon" aria-hidden="true">${item.icon}</span>`:'<span class="rd-nav-dot"></span>'}<span>${esc(item.label)}</span></a>`).join('');
 
       const loadComplaints = async () => {
         let q = client.from('resolvedesk_complaints').select('id,title,category,priority,status,description,created_at,user_id,assigned_to').order('created_at',{ascending:false});
@@ -322,6 +339,59 @@
           $('#userSearch')?.addEventListener('input',ev=>{const term=ev.target.value.toLowerCase();userHost.querySelectorAll('[data-user-row]').forEach(tr=>{tr.hidden=!tr.dataset.search.includes(term);});});
           return;
         }
+        // Dedicated user workspace pages. All queries are scoped to the signed-in user's records.
+        if (role === 'user' && view === 'track') {
+          const data = await loadComplaints();
+          root.innerHTML = `<section class="rd-page-heading"><span class="rd-eyebrow">COMPLAINT TRACKING</span><h1>Track Complaint</h1><p>Follow the latest status of every complaint you submitted.</p></section><section class="rd-card"><div class="rd-list-tools"><input id="trackSearch" type="search" placeholder="Search by complaint title or ID…" aria-label="Search complaints to track"></div><div class="rd-user-track-list">${data.map(x=>`<article class="rd-track-card"><div class="rd-track-head"><div><b>${esc(x.title)}</b><small>#${esc(String(x.id).slice(0,8))} · ${date(x.created_at)}</small></div><span class="rd-status ${statusClass(x.status)}">${esc(x.status)}</span></div><div class="rd-track-steps"><span class="done">Submitted</span><i class="${['In Progress','Resolved'].includes(x.status)?'done':''}"></i><span class="${['In Progress','Resolved'].includes(x.status)?'done':''}">In progress</span><i class="${x.status==='Resolved'?'done':''}"></i><span class="${x.status==='Resolved'?'done':''}">Resolved</span></div><button class="rd-btn rd-btn-light rd-small" data-complaint="${esc(x.id)}" type="button">View details</button></article>`).join('') || '<p class="rd-empty">You have not submitted any complaints yet.</p>'}</div></section>`;
+          $('#trackSearch')?.addEventListener('input',ev=>{const term=ev.target.value.toLowerCase();root.querySelectorAll('.rd-track-card').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(term));});
+          return;
+        }
+        if (role === 'user' && view === 'statistics') {
+          const data = await loadComplaints();
+          const counts = {pending:data.filter(x=>x.status==='Pending').length,progress:data.filter(x=>x.status==='In Progress').length,resolved:data.filter(x=>x.status==='Resolved').length,closed:data.filter(x=>['Rejected','Cancelled'].includes(x.status)).length};
+          const monthMap=new Map();data.forEach(x=>{const d=new Date(x.created_at);if(!Number.isNaN(d.getTime())){const k=d.toLocaleDateString(undefined,{month:'short',year:'2-digit'});monthMap.set(k,(monthMap.get(k)||0)+1);}});
+          const months=[...monthMap.entries()].slice(-6), max=Math.max(1,...months.map(x=>x[1]));
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">YOUR ACTIVITY</span><h1>My Statistics</h1><p>A personal summary of your complaint activity.</p></section><section class="rd-stats">${card('Total complaints',data.length,'All submitted records')}${card('Pending',counts.pending,'Waiting for review')}${card('In progress',counts.progress,'Currently being handled')}${card('Resolved',counts.resolved,'Successfully closed')}</section><section class="rd-card"><h2>Complaint activity</h2><div class="rd-user-month-chart">${months.map(([m,n])=>`<div class="rd-user-month-bar"><b>${n}</b><i style="height:${Math.max(8,Math.round(n/max*150))}px"></i><small>${esc(m)}</small></div>`).join('')||'<p class="rd-empty">No activity data available yet.</p>'}</div></section><section class="rd-card"><h2>Status breakdown</h2><div class="rd-user-breakdown"><span>Pending <b>${counts.pending}</b></span><span>In progress <b>${counts.progress}</b></span><span>Resolved <b>${counts.resolved}</b></span><span>Rejected / Cancelled <b>${counts.closed}</b></span></div></section>`;
+          return;
+        }
+        if (role === 'user' && view === 'user-notifications') {
+          const {data:notices,error}=await client.from('resolvedesk_notifications').select('id,title,message,created_at,is_read,complaint_id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+          if(error)throw error;
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">WORKSPACE UPDATES</span><h1>Notifications</h1><p>Updates about your complaints and account.</p></section><section class="rd-card"><div class="rd-user-notice-list">${(notices||[]).map(n=>`<article class="rd-user-notice ${n.is_read?'':'unread'}"><span class="rd-user-notice-icon">♧</span><div><b>${esc(n.title)}</b><p>${esc(n.message)}</p><small>${date(n.created_at)}</small></div><span class="rd-badge ${n.is_read?'green':'violet'}">${n.is_read?'Read':'New'}</span></article>`).join('')||'<p class="rd-empty">No notifications yet.</p>'}</div><button class="rd-btn rd-btn-light" id="userMarkAllRead" type="button">Mark all as read</button><p id="userNoticeMessage" class="rd-inline-message"></p></section>`;
+          $('#userMarkAllRead')?.addEventListener('click',async()=>{const {error:updateError}=await client.from('resolvedesk_notifications').update({is_read:true}).eq('user_id',user.id);if(updateError)show($('#userNoticeMessage'),updateError.message,true);else{show($('#userNoticeMessage'),'All notifications marked as read.');render('user-notifications');}});
+          return;
+        }
+        if (role === 'user' && view === 'conversation') {
+          const data=await loadComplaints(); const ids=data.map(x=>x.id);
+          let replies=[]; if(ids.length){const {data:replyData,error}=await client.from('complaint_replies').select('id,complaint_id,sender_id,message,created_at').in('complaint_id',ids).order('created_at',{ascending:false});if(error)throw error;replies=replyData||[];}
+          const byId=new Map(data.map(x=>[x.id,x]));
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">SUPPORT MESSAGES</span><h1>Conversation</h1><p>Messages between you and the ResolveDesk support team.</p></section><section class="rd-card"><div class="rd-user-conversation-list">${replies.map(r=>{const c=byId.get(r.complaint_id);return `<article class="rd-user-message ${r.sender_id===user.id?'mine':'team'}"><div><b>${r.sender_id===user.id?'You':'Support team'}</b><small>${esc(c?.title||'Complaint')} · ${date(r.created_at)}</small><p>${esc(r.message)}</p><button class="rd-btn rd-btn-light rd-small" data-complaint="${esc(r.complaint_id)}" type="button">Open complaint</button></div></article>`;}).join('')||'<p class="rd-empty">No messages yet. Open a complaint and send a message to the support team.</p>'}</div></section>`;
+          return;
+        }
+        if (role === 'user' && view === 'history') {
+          const data=await loadComplaints();const ids=data.map(x=>x.id);let history=[];
+          if(ids.length){const {data:hist,error}=await client.from('complaint_history').select('id,complaint_id,old_status,new_status,action,comment,description,created_at').in('complaint_id',ids).order('created_at',{ascending:false});if(error)throw error;history=hist||[];}
+          const byId=new Map(data.map(x=>[x.id,x]));
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">RECORD TIMELINE</span><h1>Complaint History</h1><p>A timeline of status changes and updates to your complaints.</p></section><section class="rd-card"><div class="rd-user-history-list">${history.map(h=>`<article><span class="rd-history-dot"></span><div><b>${esc(byId.get(h.complaint_id)?.title||'Complaint update')}</b><p>${esc(h.action||'Update')}${h.old_status||h.new_status?`: ${esc(h.old_status||'New')} → ${esc(h.new_status||'')}`:''}</p><small>${esc(h.comment||h.description||'')} · ${date(h.created_at)}</small></div></article>`).join('')||'<p class="rd-empty">No complaint history available yet.</p>'}</div></section>`;
+          return;
+        }
+        if (role === 'user' && view === 'feedback') {
+          const {data:feedback,error}=await client.from('complaint_feedback').select('id,complaint_id,rating,feedback,created_at').eq('user_id',user.id).order('created_at',{ascending:false});if(error)throw error;
+          const data=await loadComplaints();const byId=new Map(data.map(x=>[x.id,x]));
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">YOUR VOICE</span><h1>My Feedback</h1><p>Feedback you have submitted after complaint resolution.</p></section><section class="rd-card"><div class="rd-table-scroll"><table class="rd-table"><thead><tr><th>Complaint</th><th>Rating</th><th>Feedback</th><th>Submitted</th></tr></thead><tbody>${(feedback||[]).map(f=>`<tr><td>${esc(byId.get(f.complaint_id)?.title||String(f.complaint_id).slice(0,8))}</td><td>${'★'.repeat(Number(f.rating)||0)}${'☆'.repeat(5-(Number(f.rating)||0))}</td><td>${esc(f.feedback||'—')}</td><td>${date(f.created_at)}</td></tr>`).join('')||'<tr><td colspan="4" class="rd-empty">You have not submitted feedback yet. You can leave feedback from a resolved complaint.</td></tr>'}</tbody></table></div></section>`;
+          return;
+        }
+        if (role === 'user' && view === 'my-profile') {
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ACCOUNT</span><h1>My Profile</h1><p>View and update your personal account information.</p></section><section class="rd-card rd-user-profile-card"><div class="rd-user-profile-avatar">${profile.avatar_url?`<img src="${esc(profile.avatar_url)}" alt="Profile picture">`:esc((profile.full_name||'U').charAt(0).toUpperCase())}</div><div><h2>${esc(profile.full_name||'User')}</h2><p>${esc(profile.email||user.email||'')}</p><span class="rd-badge violet">${esc(labels[role])}</span></div><button class="rd-btn rd-btn-primary" id="userEditProfile" type="button">Edit profile</button></section>`;
+          $('#userEditProfile')?.addEventListener('click',openProfile);
+          return;
+        }
+        if (role === 'user' && view === 'change-password') {
+          root.innerHTML=`<section class="rd-page-heading"><span class="rd-eyebrow">ACCOUNT SECURITY</span><h1>Change Password</h1><p>Choose a strong password that you do not use elsewhere.</p></section><section class="rd-card rd-user-password-card"><form id="userPasswordForm" class="rd-form-grid"><label>New password<input type="password" name="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input type="password" name="confirm" minlength="8" autocomplete="new-password" required></label><div class="rd-span-2 rd-form-actions"><p id="userPasswordMessage" class="rd-inline-message" aria-live="polite"></p><button class="rd-btn rd-btn-primary" type="submit">Update password</button></div></form></section>`;
+          $('#userPasswordForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const form=ev.currentTarget;const f=new FormData(form);const password=String(f.get('password')||'');if(password!==String(f.get('confirm')||''))return show($('#userPasswordMessage'),'Passwords do not match.',true);if(password.length<8)return show($('#userPasswordMessage'),'Password must contain at least 8 characters.',true);const btn=form.querySelector('[type="submit"]');btn.disabled=true;try{const {error}=await client.auth.updateUser({password});if(error)throw error;form.reset();show($('#userPasswordMessage'),'Password updated successfully.');}catch(ex){show($('#userPasswordMessage'),ex.message,true);}finally{btn.disabled=false;}});
+          return;
+        }
+
         const data = await loadComplaints();
         if (view === 'overview') {
           const pending=data.filter(x=>x.status==='Pending').length, progress=data.filter(x=>x.status==='In Progress').length, resolved=data.filter(x=>x.status==='Resolved').length;
